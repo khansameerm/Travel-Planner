@@ -12,13 +12,16 @@ const MapPanel = ({ itinerary }: Props) => {
   const mapInstanceRef = useRef<any>(null);
   const [activeDay, setActiveDay] = useState(0);
 
-  const day = itinerary.days[activeDay];
+  const daysList = Array.isArray(itinerary.days) ? itinerary.days : [];
+  const day = daysList[activeDay] || daysList[0];
 
-  const locations = [
-    { ...day.morning, label: "Morning" },
-    { ...day.afternoon, label: "Afternoon" },
-    { ...day.evening, label: "Evening" },
-  ];
+  const locations = day
+    ? [
+        { ...day.morning, label: "Morning" },
+        { ...day.afternoon, label: "Afternoon" },
+        { ...day.evening, label: "Evening" },
+      ]
+    : [];
 
   useEffect(() => {
     if (typeof window === "undefined") return;

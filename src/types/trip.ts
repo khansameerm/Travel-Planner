@@ -3,6 +3,8 @@ export interface TimeSlot {
   location: string;
   lat: number;
   lng: number;
+  est_cost_usd?: number;
+  image?: string;
 }
 
 export interface Day {
