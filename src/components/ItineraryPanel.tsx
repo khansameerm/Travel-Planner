@@ -6,9 +6,9 @@ import { usePDF } from "../hooks/usePDF";
 import { WeatherDay } from "../hooks/useWeather";
 
 const TIME_SLOTS = [
-  { key: "morning", label: "Morning", icon: "🌤", defaultTime: "09:00 AM" },
-  { key: "afternoon", label: "Afternoon", icon: "🏛", defaultTime: "02:00 PM" },
-  { key: "evening", label: "Evening", icon: "🌙", defaultTime: "07:30 PM" },
+  { key: "morning", label: "Morning", icon: "🌤", defaultTime: "09:00 AM", index: 0 },
+  { key: "afternoon", label: "Afternoon", icon: "🏛", defaultTime: "02:00 PM", index: 1 },
+  { key: "evening", label: "Evening", icon: "🌙", defaultTime: "07:30 PM", index: 2 },
 ] as const;
 
 interface Props {
@@ -18,6 +18,10 @@ interface Props {
   saved?: boolean;
   canSave?: boolean;
   weatherDays?: WeatherDay[];
+  activeDay?: number;
+  onDayChange?: (day: number) => void;
+  selectedSpotIndex?: number | null;
+  onSelectSpot?: (index: number) => void;
 }
 
 function SpotCard({
@@ -27,6 +31,8 @@ function SpotCard({
   defaultTime,
   slot,
   city,
+  isSelected,
+  onClick,
 }: {
   slotKey: "morning" | "afternoon" | "evening";
   label: string;
@@ -34,6 +40,8 @@ function SpotCard({
   defaultTime: string;
   slot: TimeSlot;
   city: string;
+  isSelected?: boolean;
+  onClick?: () => void;
 }) {
   const [imgUrl, setImgUrl] = useState<string | null>(slot.image || null);
   const [imgLoaded, setImgLoaded] = useState(false);
@@ -67,7 +75,22 @@ function SpotCard({
   }, [slot.location, slot.activity, slot.image, city, slotKey]);
 
   return (
-    <div className="group rounded-2xl bg-surface-container-lowest/80 backdrop-blur-md border border-surface-container-lowest/90 p-4 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+    <div
+      onClick={onClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onClick?.();
+        }
+      }}
+      className={`group rounded-2xl p-4 transition-all duration-300 flex flex-col sm:flex-row gap-4 items-start sm:items-center cursor-pointer select-none ${
+        isSelected
+          ? "bg-primary-fixed/30 border-2 border-primary shadow-lg shadow-primary/15 -translate-y-1 scale-[1.01] ring-2 ring-primary/30"
+          : "bg-surface-container-lowest/80 backdrop-blur-md border border-surface-container-lowest/90 shadow-sm hover:shadow-md hover:-translate-y-0.5 hover:border-primary/40"
+      }`}
+    >
       {/* Visual Thumbnail */}
       <div className="relative w-full sm:w-44 h-32 rounded-xl overflow-hidden bg-surface-container shrink-0 shadow-inner">
         {imgUrl ? (
@@ -93,14 +116,28 @@ function SpotCard({
           <span>{icon}</span>
           <span>{label}</span>
         </span>
+
+        {/* Selected badge overlay on thumbnail */}
+        {isSelected && (
+          <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-primary text-white text-[10px] font-bold shadow-md flex items-center gap-1">
+            <span className="material-symbols-outlined text-[13px]">location_on</span>
+            Pinned
+          </span>
+        )}
       </div>
 
       {/* Info Details */}
-      <div className="flex flex-col gap-1.5 flex-1 min-w-0">
+      <div className="flex flex-col gap-1.5 flex-1 min-w-0 w-full">
         <div className="flex items-center gap-2">
           <span className="text-[11px] font-semibold text-tertiary uppercase tracking-wider">
             {defaultTime}
           </span>
+          {isSelected && (
+            <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping" />
+              Viewing on Map
+            </span>
+          )}
           {slot.est_cost_usd !== undefined && (
             <span className="px-2 py-0.5 rounded-full bg-secondary-fixed/50 text-on-secondary-fixed text-[11px] font-semibold ml-auto">
               Est. ${slot.est_cost_usd} USD
@@ -108,16 +145,32 @@ function SpotCard({
           )}
         </div>
 
-        <h4 className="font-title-md text-title-md font-bold text-on-surface group-hover:text-primary transition-colors leading-snug">
+        <h4
+          className={`font-title-md text-title-md font-bold transition-colors leading-snug ${
+            isSelected
+              ? "text-primary font-extrabold"
+              : "text-on-surface group-hover:text-primary"
+          }`}
+        >
           {slot.activity}
         </h4>
 
         <p className="text-xs font-semibold text-primary flex items-center gap-1 mt-1">
-          <span className="material-symbols-outlined text-[16px]">
+          <span
+            className={`material-symbols-outlined text-[16px] ${
+              isSelected ? "animate-bounce" : ""
+            }`}
+          >
             location_on
           </span>
           <span className="truncate">{slot.location}</span>
         </p>
+
+        {/* Click prompt helper */}
+        <span className="text-[11px] text-on-surface-variant/70 italic flex items-center gap-1 mt-0.5">
+          <span className="material-symbols-outlined text-[12px]">touch_app</span>
+          {isSelected ? "Waypoint highlighted on map" : "Click to view waypoint on map"}
+        </span>
       </div>
     </div>
   );
@@ -130,8 +183,18 @@ const ItineraryPanel = ({
   saved,
   canSave,
   weatherDays,
+  activeDay: controlledActiveDay,
+  onDayChange,
+  selectedSpotIndex,
+  onSelectSpot,
 }: Props) => {
-  const [activeDay, setActiveDay] = useState(0);
+  const [internalActiveDay, setInternalActiveDay] = useState(0);
+  const activeDay = controlledActiveDay !== undefined ? controlledActiveDay : internalActiveDay;
+  const setActiveDay = (d: number) => {
+    if (onDayChange) onDayChange(d);
+    setInternalActiveDay(d);
+  };
+
   const daysList = Array.isArray(itinerary.days) ? itinerary.days : [];
   const day: Day | undefined = daysList[activeDay] || daysList[0];
   const { downloadPDF } = usePDF();
@@ -210,18 +273,20 @@ const ItineraryPanel = ({
 
       {/* Visual Time Slot Cards with High-Res Photos */}
       <div className="flex flex-col gap-3.5 flex-1">
-        {TIME_SLOTS.map(({ key, label, icon, defaultTime }) => {
+        {TIME_SLOTS.map(({ key, label, icon, defaultTime, index }) => {
           const slot = day[key];
           if (!slot) return null;
           return (
             <SpotCard
-              key={key}
+              key={`${activeDay}-${key}`}
               slotKey={key}
               label={label}
               icon={icon}
               defaultTime={defaultTime}
               slot={slot}
               city={itinerary.city}
+              isSelected={selectedSpotIndex === index}
+              onClick={() => onSelectSpot?.(index)}
             />
           );
         })}

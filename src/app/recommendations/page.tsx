@@ -130,6 +130,66 @@ const ALL_DESTINATIONS: Destination[] = [
     spendVector: "Luxury",
     coordinates: { lat: 25.2048, lng: 55.2708 },
   },
+  {
+    city: "Rome",
+    country: "Italy",
+    region: "Southern Europe",
+    matchScore: 93,
+    desc: "Ancient Roman colosseums, cinematic piazzas, candlelit trattorias, and sacred Renaissance masterworks in the Eternal City.",
+    image:
+      "https://images.unsplash.com/photo-1552832230-c0197dd311b5?auto=format&fit=crop&w=1200&q=80",
+    tags: ["History", "Culture", "Food"],
+    budgets: ["Mid-range", "Premium"],
+    travelers: "History & Food Lovers",
+    climate: "Mediterranean (23°C)",
+    spendVector: "Mid-range",
+    coordinates: { lat: 41.9028, lng: 12.4964 },
+  },
+  {
+    city: "Barcelona",
+    country: "Spain",
+    region: "Catalonia",
+    matchScore: 92,
+    desc: "Gaudí's fantastical Sagrada Família, golden Mediterranean beaches, bustling tapas alleys, and vibrant Gothic Quarter nights.",
+    image:
+      "https://images.unsplash.com/photo-1583422409516-2895a77efded?auto=format&fit=crop&w=1200&q=80",
+    tags: ["Beach", "Culture", "Nightlife", "Food"],
+    budgets: ["Budget", "Mid-range"],
+    travelers: "Social Wanderers",
+    climate: "Sunny Coastal (25°C)",
+    spendVector: "Mid-range",
+    coordinates: { lat: 41.3879, lng: 2.1699 },
+  },
+  {
+    city: "Bangkok",
+    country: "Thailand",
+    region: "Southeast Asia",
+    matchScore: 89,
+    desc: "Gilded riverside temples, world-renowned street food markets, vibrant tuk-tuk avenues, and dazzling rooftop lounges.",
+    image:
+      "https://images.unsplash.com/photo-1508009603885-50cf7c579365?auto=format&fit=crop&w=1200&q=80",
+    tags: ["Food", "Culture", "Shopping"],
+    budgets: ["Budget", "Mid-range"],
+    travelers: "Adventurers & Foodies",
+    climate: "Tropical (31°C)",
+    spendVector: "Budget",
+    coordinates: { lat: 13.7563, lng: 100.5018 },
+  },
+  {
+    city: "Zermatt",
+    country: "Switzerland",
+    region: "Swiss Alps",
+    matchScore: 94,
+    desc: "Pristine alpine wonderland framed by the iconic Matterhorn, crystal glacial lakes, panoramic cogwheel railways, and fresh mountain air.",
+    image:
+      "https://images.unsplash.com/photo-1530122037265-a5f1f91d3b99?auto=format&fit=crop&w=1200&q=80",
+    tags: ["Nature", "Adventure", "Wellness"],
+    budgets: ["Premium", "Luxury"],
+    travelers: "Alpine Explorers",
+    climate: "Alpine (14°C)",
+    spendVector: "Luxury",
+    coordinates: { lat: 45.9765, lng: 7.7491 },
+  },
 ];
 
 export default function RecommendationsPage() {
@@ -160,7 +220,7 @@ export default function RecommendationsPage() {
         body: JSON.stringify({
           interests: selectedInterests,
           budget: selectedBudget,
-          top_k: 8,
+          top_k: 9,
         }),
       });
 
@@ -253,7 +313,7 @@ export default function RecommendationsPage() {
                     Sorting:
                   </span>
                   <span className="font-label-md text-label-md text-primary font-semibold">
-                    Groq Neural Affinity
+                    AI Neural Affinity
                   </span>
                 </div>
               </div>
@@ -322,7 +382,7 @@ export default function RecommendationsPage() {
               <RecommendationMapView destinations={filteredDestinations} />
             ) : (
               <div
-                className={`grid grid-cols-1 md:grid-cols-2 gap-space-lg w-full transition-opacity duration-300 ${
+                className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full transition-opacity duration-300 ${
                   fadeResults ? "opacity-40 scale-[0.99]" : "opacity-100 scale-100"
                 }`}
               >

@@ -61,7 +61,7 @@ export default function BudgetScreenOriginal() {
               </span>
               <span className="font-label-sm text-label-sm text-on-surface-variant">
                 <strong className="text-on-surface font-semibold">
-                  Groq ML Engine v3.4 Active
+                  Voyage AI ML Engine v3.4 Active
                 </strong>{" "}
                 • 98.4% Accuracy Benchmark
               </span>

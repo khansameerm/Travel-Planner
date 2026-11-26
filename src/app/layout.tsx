@@ -3,7 +3,7 @@ import "./globals.css";
 import "leaflet/dist/leaflet.css";
 
 export const metadata: Metadata = {
-  title: "AI Travel Guide — Aetheria Glass",
+  title: "AI Travel Guide",
   description:
     "AI-Driven Smart Travel Guide — Autonomous travel concierge, dynamic budget prediction, and bespoke itineraries.",
 };

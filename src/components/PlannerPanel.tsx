@@ -185,9 +185,23 @@ export default function PlannerPanel() {
   const [progressPercent, setProgressPercent] = useState(15);
   const [progressStatus, setProgressStatus] = useState(LOADING_STATUSES[0]);
   const [itinerary, setItinerary] = useState<Itinerary | null>(null);
+  const [activeItineraryDay, setActiveItineraryDay] = useState(0);
+  const [selectedSpotIndex, setSelectedSpotIndex] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
-  const [chatOpen, setChatOpen] = useState(false);
+
+  const handleDayChange = (newDay: number) => {
+    setActiveItineraryDay(newDay);
+    setSelectedSpotIndex(null);
+  };
+
+  const handleSelectSpot = (index: number) => {
+    if (index === -1) {
+      setSelectedSpotIndex(null);
+      return;
+    }
+    setSelectedSpotIndex((prev) => (prev === index ? null : index));
+  };
 
   const { user } = useAuth();
   const { saveTrip } = useSavedTrips(user?.id);
@@ -318,6 +332,8 @@ export default function PlannerPanel() {
       setProgressStatus("Itinerary synthesized! Presenting your bespoke journey...");
 
       setTimeout(() => {
+        setActiveItineraryDay(0);
+        setSelectedSpotIndex(null);
         setItinerary(normalized);
         setLoading(false);
         setTimeout(() => {
@@ -864,8 +880,18 @@ export default function PlannerPanel() {
               saved={saved}
               canSave={!!user}
               weatherDays={weather?.days}
+              activeDay={activeItineraryDay}
+              onDayChange={handleDayChange}
+              selectedSpotIndex={selectedSpotIndex}
+              onSelectSpot={handleSelectSpot}
             />
-            <MapPanel itinerary={itinerary} />
+            <MapPanel
+              itinerary={itinerary}
+              activeDay={activeItineraryDay}
+              onDayChange={handleDayChange}
+              selectedSpotIndex={selectedSpotIndex}
+              onSelectSpot={handleSelectSpot}
+            />
           </div>
         </section>
       )}
@@ -946,35 +972,7 @@ export default function PlannerPanel() {
         </div>
       </section>
 
-      {/* Floating AI Concierge Trigger (Bottom-Right Docked) */}
-      <div className="fixed bottom-6 right-6 z-40">
-        <div className="relative group">
-          {/* Glow Aura */}
-          <span className="absolute -inset-1 rounded-full bg-gradient-to-r from-primary via-tertiary to-secondary opacity-75 blur-md group-hover:opacity-100 transition-opacity animate-pulse" />
-          <button
-            type="button"
-            onClick={() => setChatOpen(!chatOpen)}
-            className="relative flex items-center gap-3 px-5 py-3.5 rounded-full bg-surface-container-lowest/90 backdrop-blur-2xl shadow-2xl text-on-surface hover:text-primary transition-all hover:scale-105 active:scale-95"
-          >
-            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-primary to-tertiary flex items-center justify-center text-on-primary shadow-sm">
-              <span className="material-symbols-outlined text-[18px]">
-                magic_button
-              </span>
-            </div>
-            <div className="flex flex-col items-start pr-1">
-              <span className="font-label-sm text-label-sm font-bold text-on-surface leading-none">
-                Ask AI Concierge
-              </span>
-              <span className="font-label-sm text-[10px] text-tertiary">
-                Real-time answers
-              </span>
-            </div>
-            <span className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white" />
-          </button>
-        </div>
-      </div>
-
-      {/* ChatBubble component toggleable */}
+      {/* ChatBubble component */}
       <ChatBubble city={city} />
 
       {/* Aetheria Glass Footer */}

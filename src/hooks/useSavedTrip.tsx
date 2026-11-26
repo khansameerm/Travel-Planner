@@ -22,6 +22,16 @@ export interface SavedTrip {
   created_at: string;
 }
 
+// Timeout helper so Firestore never blocks the UI if network is offline/slow
+function withTimeout<T>(promise: Promise<T>, ms = 2500): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error("Firestore operation timed out")), ms)
+    ),
+  ]);
+}
+
 export function useSavedTrips(userId: string | undefined) {
   const [trips, setTrips] = useState<SavedTrip[]>([]);
   const [loading, setLoading] = useState(false);
@@ -53,6 +63,13 @@ export function useSavedTrips(userId: string | undefined) {
       setTrips([]);
       return;
     }
+
+    // Instant local cache display for snappy UI
+    const cached = getLocalTrips();
+    if (cached.length > 0) {
+      setTrips(cached);
+    }
+
     setLoading(true);
 
     try {
@@ -60,7 +77,8 @@ export function useSavedTrips(userId: string | undefined) {
         collection(db, "saved_trips"),
         where("user_id", "==", userId)
       );
-      const querySnapshot = await getDocs(q);
+      
+      const querySnapshot = await withTimeout(getDocs(q), 3000);
       const remoteTrips: SavedTrip[] = [];
 
       querySnapshot.forEach((docSnap) => {
@@ -78,12 +96,11 @@ export function useSavedTrips(userId: string | undefined) {
       if (remoteTrips.length > 0) {
         setTrips(remoteTrips);
         saveLocalTrips(remoteTrips);
-      } else {
-        const local = getLocalTrips();
-        setTrips(local);
+      } else if (cached.length > 0) {
+        setTrips(cached);
       }
-    } catch (err) {
-      console.warn("Firestore fetch notice, using local storage:", err);
+    } catch {
+      // Gracefully fall back to local storage without throwing error overlays
       const local = getLocalTrips();
       setTrips(local);
     } finally {
@@ -112,47 +129,51 @@ export function useSavedTrips(userId: string | undefined) {
       created_at: new Date().toISOString(),
     };
 
-    let savedRemote = false;
-    try {
-      const docRef = await addDoc(collection(db, "saved_trips"), {
-        user_id: userId,
-        city,
-        days,
-        interests,
-        itinerary,
-        created_at: new Date().toISOString(),
-      });
-      if (docRef.id) {
-        newTrip.id = docRef.id;
-        savedRemote = true;
-      }
-    } catch (err) {
-      console.warn("Firestore save notice, storing locally:", err);
-    }
-
-    // Always update local state / localStorage so user gets instantaneous response
+    // Optimistically update local state & localStorage first
     const current = getLocalTrips();
     const updated = [newTrip, ...current.filter((t) => t.id !== newTrip.id)];
     saveLocalTrips(updated);
     setTrips(updated);
 
-    if (savedRemote) {
-      await fetchTrips();
+    // Attempt sync to Firestore in background with timeout
+    try {
+      const docRef = await withTimeout(
+        addDoc(collection(db, "saved_trips"), {
+          user_id: userId,
+          city,
+          days,
+          interests,
+          itinerary,
+          created_at: new Date().toISOString(),
+        }),
+        3000
+      );
+      if (docRef && docRef.id) {
+        newTrip.id = docRef.id;
+        const finalized = [newTrip, ...current.filter((t) => t.id !== newTrip.id)];
+        saveLocalTrips(finalized);
+        setTrips(finalized);
+      }
+    } catch {
+      // Kept in localStorage, will sync on next online session
     }
+
     return true;
   };
 
   const deleteTrip = async (id: string) => {
-    try {
-      await deleteDoc(doc(db, "saved_trips", id));
-    } catch (err) {
-      console.warn("Firestore delete notice, removing locally:", err);
-    }
-
+    // Immediately remove locally
     const current = getLocalTrips();
     const updated = current.filter((t) => t.id !== id);
     saveLocalTrips(updated);
     setTrips(updated);
+
+    // Sync deletion to Firestore in background
+    try {
+      await withTimeout(deleteDoc(doc(db, "saved_trips", id)), 3000);
+    } catch {
+      // Handled silently
+    }
   };
 
   return { trips, loading, saveTrip, deleteTrip };

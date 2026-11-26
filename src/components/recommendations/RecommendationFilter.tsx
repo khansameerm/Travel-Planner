@@ -145,7 +145,7 @@ export default function RecommendationFilter({
                 <span className="material-symbols-outlined text-lg animate-spin">
                   refresh
                 </span>
-                <span>Computing Groq Neural Vectors...</span>
+                <span>Computing AI Neural Vectors...</span>
               </span>
             ) : (
               <span className="relative z-10 flex items-center gap-2">

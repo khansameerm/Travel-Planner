@@ -145,7 +145,7 @@ export default function Home() {
                   <span className="material-symbols-outlined text-xs">auto_awesome</span>
                 </span>
                 <span className="font-label-md text-label-md font-semibold tracking-wide text-on-surface">
-                  Powered by Groq AI + ML Neural Vectors
+                  Powered by Autonomous AI + ML Neural Vectors
                 </span>
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               </div>
@@ -579,7 +579,7 @@ export default function Home() {
                 <div className="flex items-center justify-between">
                   <span className="font-label-md text-label-md font-semibold text-on-surface flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-primary animate-ping" />
-                    Test Live Groq-Accelerated Prompt
+                    Test Live AI Prompt
                   </span>
                   <span className="font-label-sm text-label-sm text-on-surface-variant">
                     Latency: 140ms
@@ -646,7 +646,7 @@ export default function Home() {
                     Ready for your next extraordinary adventure?
                   </h2>
                   <p className="font-body-lg text-body-lg text-slate-300 mb-space-xl max-w-2xl">
-                    Join over 50,000 travelers exploring smarter, unearthing deeper local truths, and maximizing journeys with Groq-accelerated intelligence.
+                    Join over 50,000 travelers exploring smarter, unearthing deeper local truths, and maximizing journeys with intelligent AI curation.
                   </p>
                   <div className="flex flex-wrap items-center gap-space-md">
                     <Link

@@ -130,6 +130,62 @@ DESTINATION_CORPUS = [
         "spendVector": "Luxury",
         "coordinates": {"lat": 25.2048, "lng": 55.2708},
         "vibe": "burj khalifa luxury shopping desert safari beaches beach clubs modern skyscrapers nightlife fine dining"
+    },
+    {
+        "city": "Rome",
+        "country": "Italy",
+        "region": "Southern Europe",
+        "desc": "Ancient Roman colosseums, cinematic piazzas, candlelit trattorias, and sacred Renaissance masterworks in the Eternal City.",
+        "image": "https://images.unsplash.com/photo-1552832230-c0197dd311b5?auto=format&fit=crop&w=1200&q=80",
+        "tags": ["History", "Culture", "Food"],
+        "budgets": ["Mid-range", "Premium"],
+        "travelers": "History & Food Lovers",
+        "climate": "Mediterranean (23°C)",
+        "spendVector": "Mid-range",
+        "coordinates": {"lat": 41.9028, "lng": 12.4964},
+        "vibe": "colosseum vatican pasta ancient history piazzas fountains architecture renaissance art culture italian dining"
+    },
+    {
+        "city": "Barcelona",
+        "country": "Spain",
+        "region": "Catalonia",
+        "desc": "Gaudí's fantastical Sagrada Família, golden Mediterranean beaches, bustling tapas alleys, and vibrant Gothic Quarter nights.",
+        "image": "https://images.unsplash.com/photo-1583422409516-2895a77efded?auto=format&fit=crop&w=1200&q=80",
+        "tags": ["Beach", "Culture", "Nightlife", "Food"],
+        "budgets": ["Budget", "Mid-range"],
+        "travelers": "Social Wanderers",
+        "climate": "Sunny Coastal (25°C)",
+        "spendVector": "Mid-range",
+        "coordinates": {"lat": 41.3879, "lng": 2.1699},
+        "vibe": "sagrada familia gaudi architecture tapas beaches nightlife gothic quarter mediterranean sea coastal walk"
+    },
+    {
+        "city": "Bangkok",
+        "country": "Thailand",
+        "region": "Southeast Asia",
+        "desc": "Gilded riverside temples, world-renowned street food markets, vibrant tuk-tuk avenues, and dazzling rooftop lounges.",
+        "image": "https://images.unsplash.com/photo-1508009603885-50cf7c579365?auto=format&fit=crop&w=1200&q=80",
+        "tags": ["Food", "Culture", "Shopping"],
+        "budgets": ["Budget", "Mid-range"],
+        "travelers": "Adventurers & Foodies",
+        "climate": "Tropical (31°C)",
+        "spendVector": "Budget",
+        "coordinates": {"lat": 13.7563, "lng": 100.5018},
+        "vibe": "grand palace temples street food floating market night markets tuk tuk river cruise vibrant asian culture shopping"
+    },
+    {
+        "city": "Zermatt",
+        "country": "Switzerland",
+        "region": "Swiss Alps",
+        "desc": "Pristine alpine wonderland framed by the iconic Matterhorn, crystal glacial lakes, panoramic cogwheel railways, and fresh mountain air.",
+        "image": "https://images.unsplash.com/photo-1530122037265-a5f1f91d3b99?auto=format&fit=crop&w=1200&q=80",
+        "tags": ["Nature", "Adventure", "Wellness"],
+        "budgets": ["Premium", "Luxury"],
+        "travelers": "Alpine Explorers",
+        "climate": "Alpine (14°C)",
+        "spendVector": "Luxury",
+        "coordinates": {"lat": 45.9765, "lng": 7.7491},
+        "vibe": "matterhorn alpine snow skiing hiking mountain lakes glacier nature fresh air scenic railway peaceful luxury"
     }
 ]
 
