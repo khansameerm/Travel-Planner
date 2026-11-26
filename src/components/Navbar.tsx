@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import AuthButton from "./AuthButton";
+import CurrencySelector from "./CurrencySelector";
 
 const navLinks = [
   { href: "/", label: "Home" },
@@ -51,8 +52,9 @@ export default function Navbar() {
           })}
         </nav>
 
-        {/* 3. Right: User Profile (Name -> Avatar -> Dropdown) */}
-        <div className="flex items-center">
+        {/* 3. Right: Preferred Currency & User Profile */}
+        <div className="flex items-center gap-2.5">
+          <CurrencySelector />
           <AuthButton />
         </div>
       </div>

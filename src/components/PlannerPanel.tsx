@@ -13,11 +13,6 @@ import { useSavedTrips } from "../hooks/useSavedTrip";
 import { useAuth } from "../hooks/useAuth";
 import Link from "next/link";
 import CurrencyConverter from "./CurrencyConverter";
-import {
-  convertCurrency,
-  formatCurrencyAmount,
-  getLocalCurrencyForCity,
-} from "../lib/currency";
 
 interface InterestOption {
   key: string;
@@ -171,38 +166,15 @@ const LOADING_STATUSES = [
   "Synthesizing high-precision day-by-day blueprint...",
 ];
 
-function toISODate(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
-function formatDisplayDate(iso: string): string {
-  if (!iso) return "";
-  const [y, m, d] = iso.split("-").map(Number);
-  if (!y || !m || !d) return iso;
-  const date = new Date(y, m - 1, d);
-  return date.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
 export default function PlannerPanel() {
   const searchParams = useSearchParams();
   const initialCity = searchParams?.get("city") || "Kyoto, Japan";
 
   const [city, setCity] = useState(initialCity);
   const [days, setDays] = useState(3);
-  const [startDate, setStartDate] = useState("2026-11-27");
-  const [endDate, setEndDate] = useState("2026-11-29");
   const [currency, setCurrency] = useState<string>("USD");
   const [budgetTier, setBudgetTier] = useState("Mid-range");
   const [budgetUSD, setBudgetUSD] = useState<number>(1000);
-
-  const localCurrency = getLocalCurrencyForCity(city);
   const [interests, setInterests] = useState<string[]>([
     "Food",
     "Nature",
@@ -246,64 +218,20 @@ export default function PlannerPanel() {
     if (qCity) {
       setCity(qCity);
     }
-    const today = new Date();
-    today.setDate(today.getDate() + 1);
-    const start = toISODate(today);
-    setStartDate(start);
-    const end = new Date(today);
-    end.setDate(end.getDate() + days - 1);
-    setEndDate(toISODate(end));
+    const savedCur = localStorage.getItem("voyage_preferred_currency");
+    if (savedCur) setCurrency(savedCur);
+
+    const onCurChange = (e: any) => {
+      if (e.detail) setCurrency(e.detail);
+    };
+    window.addEventListener("currency_change", onCurChange);
+    return () => window.removeEventListener("currency_change", onCurChange);
   }, [searchParams]);
 
-  // Handle start date change (shifts end date to keep selected duration)
-  const handleStartDateChange = (newStart: string) => {
-    if (!newStart) return;
-    setStartDate(newStart);
-    const [y, m, d] = newStart.split("-").map(Number);
-    if (!y || !m || !d) return;
-    const startObj = new Date(y, m - 1, d);
-    const endObj = new Date(startObj);
-    endObj.setDate(endObj.getDate() + Math.max(1, days) - 1);
-    setEndDate(toISODate(endObj));
-  };
-
-  // Handle end date change (calculates exact days between start and end)
-  const handleEndDateChange = (newEnd: string) => {
-    if (!newEnd) return;
-    if (newEnd < startDate) {
-      setEndDate(startDate);
-      handleDurationChange(1);
-      return;
-    }
-    setEndDate(newEnd);
-    const [y1, m1, d1] = startDate.split("-").map(Number);
-    const [y2, m2, d2] = newEnd.split("-").map(Number);
-    if (!y1 || !m1 || !d1 || !y2 || !m2 || !d2) return;
-    const start = new Date(y1, m1 - 1, d1);
-    const end = new Date(y2, m2 - 1, d2);
-    const diffDays = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-    const computedDays = Math.max(1, Math.min(30, diffDays));
-    setDays(computedDays);
-
-    const matchedStyle = BUDGET_STYLES.find((b) => b.key === budgetTier);
-    if (matchedStyle) {
-      setBudgetUSD(computedDays * matchedStyle.dailyRate);
-    }
-  };
-
-  // Handle duration change & sync end date & recommended budget
+  // Handle duration change & sync recommended budget
   const handleDurationChange = (newDays: number) => {
     const validDays = Math.max(1, Math.min(30, newDays));
     setDays(validDays);
-    if (startDate) {
-      const [y, m, d] = startDate.split("-").map(Number);
-      if (y && m && d) {
-        const startObj = new Date(y, m - 1, d);
-        const endObj = new Date(startObj);
-        endObj.setDate(endObj.getDate() + validDays - 1);
-        setEndDate(toISODate(endObj));
-      }
-    }
     const matchedStyle = BUDGET_STYLES.find((b) => b.key === budgetTier);
     if (matchedStyle) {
       setBudgetUSD(validDays * matchedStyle.dailyRate);
@@ -389,8 +317,6 @@ export default function PlannerPanel() {
         body: JSON.stringify({
           city,
           days,
-          startDate,
-          endDate,
           interests,
           budgetTier,
           budgetUSD: Number(budgetUSD) || null,
@@ -411,9 +337,6 @@ export default function PlannerPanel() {
       if (!Array.isArray(normalized.days) || normalized.days.length === 0) {
         throw new Error("Invalid itinerary data received. Please try again.");
       }
-
-      normalized.startDate = startDate;
-      normalized.endDate = endDate;
 
       clearInterval(progressTimer);
       setProgressPercent(100);
@@ -594,282 +517,181 @@ export default function PlannerPanel() {
             </div>
           </div>
 
-          {/* Section 2: Custom Travel Dates & Duration */}
+          {/* Section 2: Duration */}
           <div className="flex flex-col gap-space-sm">
-            <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center justify-between">
               <label className="font-title-md text-title-md text-on-surface flex items-center gap-space-xs font-semibold">
                 <span className="material-symbols-outlined text-primary text-[20px]">
-                  calendar_month
+                  calendar_today
                 </span>
-                Travel Dates &amp; Duration
+                Duration
               </label>
-              <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-fixed/50 text-on-primary-fixed-variant font-label-sm text-label-sm font-semibold shadow-xs">
-                <span className="material-symbols-outlined text-[15px] text-primary">
-                  event_available
-                </span>
-                <span>
-                  {days} {days === 1 ? "Day" : "Days"} • {formatDisplayDate(startDate)} → {formatDisplayDate(endDate)}
-                </span>
-              </div>
+              <span className="font-label-sm text-label-sm text-tertiary flex items-center gap-1 font-medium">
+                <span className="material-symbols-outlined text-[15px]">
+                  event_repeat
+                </span>{" "}
+                Optimal pacing selected
+              </span>
             </div>
 
-            {/* Custom Date Pickers */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 p-4 rounded-2xl bg-surface-container-low/70 border border-surface-container-high/60 shadow-inner">
-              {/* Start Date */}
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="start-date-input"
-                  className="font-label-sm text-xs font-semibold text-on-surface flex items-center gap-1.5"
-                >
-                  <span className="material-symbols-outlined text-[16px] text-primary">
-                    flight_takeoff
-                  </span>
-                  Departure (Start Date)
-                </label>
-                <div className="relative">
-                  <input
-                    id="start-date-input"
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => handleStartDateChange(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl bg-surface-container-lowest font-body-md text-sm text-on-surface border border-outline-variant/60 focus:outline-none focus:ring-2 focus:ring-primary/25 shadow-xs transition-all cursor-pointer font-medium"
-                  />
-                </div>
-              </div>
-
-              {/* End Date */}
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="end-date-input"
-                  className="font-label-sm text-xs font-semibold text-on-surface flex items-center gap-1.5"
-                >
-                  <span className="material-symbols-outlined text-[16px] text-secondary">
-                    flight_land
-                  </span>
-                  Return (End Date)
-                </label>
-                <div className="relative">
-                  <input
-                    id="end-date-input"
-                    type="date"
-                    min={startDate}
-                    value={endDate}
-                    onChange={(e) => handleEndDateChange(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl bg-surface-container-lowest font-body-md text-sm text-on-surface border border-outline-variant/60 focus:outline-none focus:ring-2 focus:ring-primary/25 shadow-xs transition-all cursor-pointer font-medium"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Quick Duration Preset Buttons + Custom Input */}
-            <div className="flex flex-col gap-2 pt-1">
-              <div className="flex items-center justify-between text-xs text-on-surface-variant px-0.5">
-                <span className="font-medium">Quick duration presets:</span>
-                <span className="text-[11px] text-outline">Adjusts return date automatically</span>
-              </div>
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                {DURATION_OPTIONS.map((opt) => {
-                  const isActive = days === opt.days;
-                  return (
-                    <button
-                      key={opt.days}
-                      type="button"
-                      onClick={() => handleDurationChange(opt.days)}
-                      className={`duration-btn py-2.5 px-2 rounded-xl transition-all hover:scale-102 flex flex-col items-center justify-center cursor-pointer ${
-                        isActive
-                          ? "bg-gradient-to-r from-primary to-tertiary text-on-primary shadow-md shadow-primary/25 font-bold scale-102"
-                          : "bg-surface-container-low/80 hover:bg-surface-container font-label-md text-xs text-on-surface-variant"
+            {/* Quick duration presets */}
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+              {DURATION_OPTIONS.map((opt) => {
+                const isActive = days === opt.days;
+                return (
+                  <button
+                    key={opt.days}
+                    type="button"
+                    onClick={() => handleDurationChange(opt.days)}
+                    className={`duration-btn py-3 px-2 rounded-2xl transition-all hover:scale-102 flex flex-col items-center justify-center cursor-pointer ${
+                      isActive
+                        ? "bg-gradient-to-r from-primary to-tertiary text-on-primary shadow-md shadow-primary/30 font-bold scale-102"
+                        : "bg-surface-container-low/80 hover:bg-surface-container font-label-lg text-label-lg text-on-surface-variant"
+                    }`}
+                  >
+                    <span className={isActive ? "font-bold" : ""}>
+                      {opt.label}
+                    </span>
+                    <span
+                      className={`font-label-sm text-[10px] ${
+                        isActive ? "text-primary-fixed" : "opacity-70"
                       }`}
                     >
-                      <span className={isActive ? "font-bold text-xs" : "text-xs"}>
-                        {opt.label}
-                      </span>
+                      {opt.subtitle}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Custom Number of Days Stepper */}
+            <div className="flex items-center justify-between p-3 rounded-2xl bg-surface-container-low/60 border border-surface-container-high/40 mt-1">
+              <span className="text-xs font-semibold text-on-surface flex items-center gap-1.5">
+                <span className="material-symbols-outlined text-[16px] text-primary">
+                  edit_calendar
+                </span>
+                Custom Number of Days:
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleDurationChange(days - 1)}
+                  disabled={days <= 1}
+                  className="w-7 h-7 rounded-lg bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-sm font-bold text-on-surface hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
+                >
+                  -
+                </button>
+                <input
+                  type="number"
+                  min="1"
+                  max="30"
+                  value={days}
+                  onChange={(e) => handleDurationChange(parseInt(e.target.value) || 1)}
+                  className="w-14 px-2 py-1 rounded-lg bg-surface-container-lowest text-center font-bold text-xs text-primary border border-outline-variant focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleDurationChange(days + 1)}
+                  disabled={days >= 30}
+                  className="w-7 h-7 rounded-lg bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-sm font-bold text-on-surface hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
+                >
+                  +
+                </button>
+                <span className="text-xs text-on-surface-variant font-medium">days</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 3 & 4: Budget Dual Matrix */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-5 rounded-2xl bg-surface-container-low/40">
+            {/* Budget Style */}
+            <div className="flex flex-col gap-space-sm">
+              <label className="font-title-md text-title-md text-on-surface flex items-center gap-space-xs font-semibold">
+                <span className="material-symbols-outlined text-secondary text-[20px]">
+                  account_balance_wallet
+                </span>
+                Budget Style
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {BUDGET_STYLES.map((style) => {
+                  const isActive = budgetTier === style.key;
+                  return (
+                    <button
+                      key={style.key}
+                      type="button"
+                      onClick={() => handleBudgetStyleChange(style.key)}
+                      className={`p-3 rounded-xl transition-all flex items-center justify-between font-label-md text-label-md ${
+                        isActive
+                          ? "bg-gradient-to-r from-primary to-secondary text-on-primary shadow-sm shadow-primary/20 font-semibold"
+                          : "bg-surface-container-lowest/80 text-on-surface-variant hover:bg-surface-container"
+                      }`}
+                    >
+                      <span>{style.label}</span>
                       <span
-                        className={`font-label-sm text-[10px] ${
-                          isActive ? "text-primary-fixed" : "opacity-70"
+                        className={`text-xs font-semibold ${
+                          isActive ? "text-secondary-fixed" : "text-outline"
                         }`}
                       >
-                        {opt.subtitle}
+                        {style.symbol}
                       </span>
                     </button>
                   );
                 })}
               </div>
-
-              {/* Custom Exact Days Stepper */}
-              <div className="flex items-center justify-between p-3 rounded-xl bg-surface-container-low/40 border border-surface-container-high/40 mt-1">
-                <span className="text-xs font-medium text-on-surface flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[16px] text-tertiary">
-                    edit_calendar
-                  </span>
-                  Custom Number of Days:
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleDurationChange(days - 1)}
-                    disabled={days <= 1}
-                    className="w-7 h-7 rounded-lg bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-sm font-bold text-on-surface hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-                  >
-                    -
-                  </button>
-                  <input
-                    type="number"
-                    min="1"
-                    max="30"
-                    value={days}
-                    onChange={(e) => handleDurationChange(parseInt(e.target.value) || 1)}
-                    className="w-14 px-2 py-1 rounded-lg bg-surface-container-lowest text-center font-bold text-xs text-primary border border-outline-variant focus:outline-none focus:ring-2 focus:ring-primary/20"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleDurationChange(days + 1)}
-                    disabled={days >= 30}
-                    className="w-7 h-7 rounded-lg bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-sm font-bold text-on-surface hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-                  >
-                    +
-                  </button>
-                  <span className="text-xs text-on-surface-variant font-medium">days</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Section 3 & 4: Budget Dual Matrix & Currency Converter */}
-          <div className="p-5 rounded-2xl bg-surface-container-low/40 flex flex-col gap-4 border border-surface-container-high/40">
-            {/* Currency Converter & Dropdown Header Bar */}
-            <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-surface-container-high/60">
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-secondary text-[20px]">
-                  currency_exchange
-                </span>
-                <div>
-                  <h3 className="font-title-md text-sm font-bold text-on-surface">
-                    Budget &amp; Currency Converter
-                  </h3>
-                  <p className="text-[11px] text-on-surface-variant">
-                    Convert between International ({currency}) and {city} Local ({localCurrency.code})
-                  </p>
-                </div>
-              </div>
-              <CurrencyConverter
-                city={city}
-                activeCurrency={currency}
-                onCurrencyChange={setCurrency}
-                tripBudgetUSD={budgetUSD}
-              />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Budget Style */}
-              <div className="flex flex-col gap-space-sm">
-                <label className="font-title-md text-title-md text-on-surface flex items-center gap-space-xs font-semibold">
+            {/* Total Budget Input & Allocation Hint */}
+            <div className="flex flex-col gap-space-sm justify-between">
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="budget-input"
+                  className="font-title-md text-title-md text-on-surface flex items-center gap-space-xs font-semibold"
+                >
                   <span className="material-symbols-outlined text-secondary text-[20px]">
-                    account_balance_wallet
+                    payments
                   </span>
-                  Budget Style
+                  Total Budget (USD)
                 </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {BUDGET_STYLES.map((style) => {
-                    const isActive = budgetTier === style.key;
-                    return (
-                      <button
-                        key={style.key}
-                        type="button"
-                        onClick={() => handleBudgetStyleChange(style.key)}
-                        className={`p-3 rounded-xl transition-all flex items-center justify-between font-label-md text-label-md ${
-                          isActive
-                            ? "bg-gradient-to-r from-primary to-secondary text-on-primary shadow-sm shadow-primary/20 font-semibold"
-                            : "bg-surface-container-lowest/80 text-on-surface-variant hover:bg-surface-container"
-                        }`}
-                      >
-                        <span>{style.label}</span>
-                        <span
-                          className={`text-xs font-semibold ${
-                            isActive ? "text-secondary-fixed" : "text-outline"
-                          }`}
-                        >
-                          {style.symbol}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <span className="font-label-sm text-label-sm px-2.5 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-medium">
+                  Avg. ${dailyRate}/day
+                </span>
               </div>
 
-              {/* Total Budget Input & Allocation Hint */}
-              <div className="flex flex-col gap-space-sm justify-between">
-                <div className="flex items-center justify-between">
-                  <label
-                    htmlFor="budget-input"
-                    className="font-title-md text-title-md text-on-surface flex items-center gap-space-xs font-semibold"
-                  >
-                    <span className="material-symbols-outlined text-secondary text-[20px]">
-                      payments
-                    </span>
-                    Total Budget (USD)
-                  </label>
-                  <span className="font-label-sm text-label-sm px-2.5 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-medium">
-                    Avg. ${dailyRate}/day
-                  </span>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-4 flex items-center font-title-lg text-title-lg text-on-surface-variant pointer-events-none">
+                  $
+                </span>
+                <input
+                  id="budget-input"
+                  type="number"
+                  min="100"
+                  step="50"
+                  value={budgetUSD}
+                  onChange={(e) => setBudgetUSD(Number(e.target.value) || 0)}
+                  className="w-full pl-9 pr-14 py-3 rounded-xl bg-surface-container-lowest/90 font-title-lg text-title-lg font-bold text-on-surface focus:outline-none focus:ring-4 focus:ring-secondary/15 transition-all shadow-inner"
+                />
+                <span className="absolute inset-y-0 right-0 pr-4 flex items-center font-label-sm text-label-sm text-outline pointer-events-none">
+                  USD
+                </span>
+              </div>
+
+              {/* Micro Breakdown Bar Visualization */}
+              <div className="flex flex-col gap-1.5 pt-1">
+                <div className="flex justify-between font-label-sm text-[11px] text-on-surface-variant">
+                  <span>Stay: 45%</span>
+                  <span>Food &amp; Dining: 30%</span>
+                  <span>Activities: 25%</span>
                 </div>
-
-                <div className="flex flex-col gap-2">
-                  <div className="relative">
-                    <span className="absolute inset-y-0 left-0 pl-4 flex items-center font-title-lg text-title-lg text-on-surface-variant pointer-events-none">
-                      $
-                    </span>
-                    <input
-                      id="budget-input"
-                      type="number"
-                      min="100"
-                      step="50"
-                      value={budgetUSD}
-                      onChange={(e) => setBudgetUSD(Number(e.target.value) || 0)}
-                      className="w-full pl-9 pr-14 py-3 rounded-xl bg-surface-container-lowest/90 font-title-lg text-title-lg font-bold text-on-surface focus:outline-none focus:ring-4 focus:ring-secondary/15 transition-all shadow-inner"
-                    />
-                    <span className="absolute inset-y-0 right-0 pr-4 flex items-center font-label-sm text-label-sm text-outline pointer-events-none">
-                      USD
-                    </span>
-                  </div>
-
-                  {/* Real-time local & selected currency conversion readout */}
-                  <div className="flex items-center justify-between text-xs px-1">
-                    <span className="text-on-surface-variant flex items-center gap-1">
-                      <span>📍 Local ({localCurrency.code}):</span>
-                      <strong className="text-secondary font-bold">
-                        {formatCurrencyAmount(
-                          convertCurrency(budgetUSD, "USD", localCurrency.code),
-                          localCurrency.code
-                        )}
-                      </strong>
-                    </span>
-                    {currency !== "USD" && currency !== localCurrency.code && (
-                      <span className="text-primary font-semibold">
-                        ≈ {formatCurrencyAmount(convertCurrency(budgetUSD, "USD", currency), currency)}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Micro Breakdown Bar Visualization */}
-                <div className="flex flex-col gap-1.5 pt-1">
-                  <div className="flex justify-between font-label-sm text-[11px] text-on-surface-variant">
-                    <span>Stay: 45%</span>
-                    <span>Food &amp; Dining: 30%</span>
-                    <span>Activities: 25%</span>
-                  </div>
-                  <div className="w-full h-2 rounded-full bg-surface-container overflow-hidden flex">
-                    <div className="h-full bg-primary" style={{ width: "45%" }} />
-                    <div
-                      className="h-full bg-secondary"
-                      style={{ width: "30%" }}
-                    />
-                    <div
-                      className="h-full bg-tertiary"
-                      style={{ width: "25%" }}
-                    />
-                  </div>
+                <div className="w-full h-2 rounded-full bg-surface-container overflow-hidden flex">
+                  <div className="h-full bg-primary" style={{ width: "45%" }} />
+                  <div
+                    className="h-full bg-secondary"
+                    style={{ width: "30%" }}
+                  />
+                  <div
+                    className="h-full bg-tertiary"
+                    style={{ width: "25%" }}
+                  />
                 </div>
               </div>
             </div>
