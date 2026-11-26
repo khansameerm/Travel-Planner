@@ -81,8 +81,12 @@ export function usePDF() {
       // Subtitle
       doc.setFontSize(11);
       doc.setFont("helvetica", "normal");
+      const dateSubtitle =
+        itinerary.startDate && itinerary.endDate
+          ? `  |  Dates: ${itinerary.startDate} to ${itinerary.endDate}`
+          : "";
       doc.text(
-        `${itinerary.days?.length || 1}-Day Curated AI Travel Blueprint`,
+        `${itinerary.days?.length || 1}-Day Curated AI Travel Blueprint${dateSubtitle}`,
         margin,
         26
       );
@@ -163,7 +167,16 @@ export function usePDF() {
         doc.setTextColor(...white);
         doc.setFontSize(10.5);
         doc.setFont("helvetica", "bold");
-        doc.text(`DAY ${day.day}`, margin + 5, y + 6.2);
+        let dayDateText = "";
+        if (itinerary.startDate) {
+          const [yP, mP, dP] = itinerary.startDate.split("-").map(Number);
+          if (yP && mP && dP) {
+            const dateObj = new Date(yP, mP - 1, dP);
+            dateObj.setDate(dateObj.getDate() + (day.day - 1));
+            dayDateText = `  -  ${dateObj.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}`;
+          }
+        }
+        doc.text(`DAY ${day.day}${dayDateText}`, margin + 5, y + 6.2);
 
         y += 14;
 

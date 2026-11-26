@@ -510,7 +510,7 @@ async function generateOfflineItinerary(
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { city, days, interests } = body;
+    const { city, days, interests, startDate, endDate } = body;
 
     const budget = body.budgetUSD ?? body.budget ?? null;
     const travelStyle = body.budgetTier ?? body.travelStyle ?? "Mid-range";
@@ -550,8 +550,11 @@ export async function POST(req: Request) {
       ? `Total USD Budget: $${budget} USD (~$${Math.round(Number(budget) / days)}/day)`
       : `Travel Style: ${travelStyle}`;
 
+    const datesContext = startDate && endDate ? `Specific Travel Dates: ${startDate} to ${endDate}. Optimize seasonal timing accordingly.` : "";
+
     const prompt = `
       Create a ${days}-day travel itinerary for ${city}.
+      ${datesContext}
       Traveler interests: ${interests.join(", ")}.
       Target Budget Constraints: ${budgetTargetText} (Style: ${travelStyle}).
 
@@ -647,6 +650,8 @@ export async function POST(req: Request) {
                 if (mlBreakdown) {
                   itinerary.predicted_ml_breakdown = mlBreakdown.breakdown;
                 }
+                if (startDate) itinerary.startDate = startDate;
+                if (endDate) itinerary.endDate = endDate;
                 if (!itinerary.city) {
                   itinerary.city = city;
                 }
@@ -718,6 +723,8 @@ export async function POST(req: Request) {
           if (mlBreakdown) {
             itinerary.predicted_ml_breakdown = mlBreakdown.breakdown;
           }
+          if (startDate) itinerary.startDate = startDate;
+          if (endDate) itinerary.endDate = endDate;
           if (!itinerary.city) {
             itinerary.city = city;
           }
@@ -736,6 +743,9 @@ export async function POST(req: Request) {
       budget ? Number(budget) : null,
       mlBreakdown
     );
+
+    if (startDate) (offlineItinerary as any).startDate = startDate;
+    if (endDate) (offlineItinerary as any).endDate = endDate;
 
     return NextResponse.json(offlineItinerary);
   } catch (error: any) {

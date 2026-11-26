@@ -11,6 +11,15 @@ interface Props {
   onSelectSpot?: (index: number) => void;
 }
 
+function getFormattedDayDate(startDateStr: string | undefined, dayIdx: number) {
+  if (!startDateStr) return null;
+  const [y, m, d] = startDateStr.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  const date = new Date(y, m - 1, d);
+  date.setDate(date.getDate() + dayIdx);
+  return date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
+
 const MapPanel = ({
   itinerary,
   activeDay: controlledActiveDay,
@@ -287,6 +296,11 @@ const MapPanel = ({
             </h2>
             <p className="font-body-sm text-body-sm text-on-surface-variant">
               Day {activeDay + 1} Waypoints & Geolocation
+              {itinerary.startDate && (
+                <span className="text-primary font-semibold">
+                  {" "}• {getFormattedDayDate(itinerary.startDate, activeDay)}
+                </span>
+              )}
             </p>
           </div>
         </div>
@@ -311,13 +325,22 @@ const MapPanel = ({
             key={idx}
             type="button"
             onClick={() => setActiveDay(idx)}
-            className={`px-4 py-2 rounded-xl font-label-md text-label-md transition-all shrink-0 cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-xl transition-all shrink-0 cursor-pointer flex flex-col items-center ${
               activeDay === idx
                 ? "bg-gradient-to-r from-primary to-tertiary text-on-primary font-bold shadow-md shadow-primary/25 scale-102"
                 : "bg-surface-container-low hover:bg-surface-container text-on-surface-variant"
             }`}
           >
-            Day {idx + 1}
+            <span className="font-label-md text-label-md font-bold">Day {idx + 1}</span>
+            {itinerary.startDate && (
+              <span
+                className={`text-[10px] ${
+                  activeDay === idx ? "text-primary-fixed" : "opacity-75"
+                }`}
+              >
+                {getFormattedDayDate(itinerary.startDate, idx)}
+              </span>
+            )}
           </button>
         ))}
       </div>

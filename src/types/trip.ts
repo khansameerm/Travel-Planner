@@ -17,6 +17,8 @@ export interface Day {
 export interface Itinerary {
   city: string;
   days: Day[];
+  startDate?: string;
+  endDate?: string;
   estimated_budget_usd?: number;
   predicted_ml_breakdown?: any;
   is_offline?: boolean;

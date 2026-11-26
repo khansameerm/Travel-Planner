@@ -176,6 +176,18 @@ function SpotCard({
   );
 }
 
+function getFormattedDayDate(startDateStr: string | undefined, dayIdx: number, format: "short" | "long" = "short") {
+  if (!startDateStr) return null;
+  const [y, m, d] = startDateStr.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  const date = new Date(y, m - 1, d);
+  date.setDate(date.getDate() + dayIdx);
+  if (format === "short") {
+    return date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  }
+  return date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+}
+
 const ItineraryPanel = ({
   itinerary,
   interests,
@@ -217,6 +229,11 @@ const ItineraryPanel = ({
             </h2>
             <p className="font-body-sm text-body-sm text-on-surface-variant">
               {daysList.length}-Day Personalized AI Itinerary
+              {itinerary.startDate && itinerary.endDate && (
+                <span className="text-primary font-medium">
+                  {" "}• {itinerary.startDate} → {itinerary.endDate}
+                </span>
+              )}
             </p>
           </div>
         </div>
@@ -241,25 +258,42 @@ const ItineraryPanel = ({
             key={idx}
             type="button"
             onClick={() => setActiveDay(idx)}
-            className={`px-4 py-2 rounded-xl font-label-md text-label-md transition-all shrink-0 cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-xl transition-all shrink-0 cursor-pointer flex flex-col items-center ${
               activeDay === idx
                 ? "bg-gradient-to-r from-primary to-tertiary text-on-primary font-bold shadow-md shadow-primary/25 scale-102"
                 : "bg-surface-container-low hover:bg-surface-container text-on-surface-variant"
             }`}
           >
-            Day {idx + 1}
+            <span className="font-label-md text-label-md font-bold">Day {idx + 1}</span>
+            {itinerary.startDate && (
+              <span
+                className={`text-[10px] ${
+                  activeDay === idx ? "text-primary-fixed" : "opacity-75"
+                }`}
+              >
+                {getFormattedDayDate(itinerary.startDate, idx, "short")}
+              </span>
+            )}
           </button>
         ))}
       </div>
 
       {/* Current Day Subheader */}
       <div className="flex items-center justify-between">
-        <h3 className="font-title-lg text-title-lg font-bold text-on-surface flex items-center gap-2">
-          <span>Day {day.day} Waypoints</span>
-          <span className="text-xs font-normal text-on-surface-variant">
-            • 3 Curated Spots
-          </span>
-        </h3>
+        <div>
+          <h3 className="font-title-lg text-title-lg font-bold text-on-surface flex items-center gap-2">
+            <span>Day {day.day} Waypoints</span>
+            <span className="text-xs font-normal text-on-surface-variant">
+              • 3 Curated Spots
+            </span>
+          </h3>
+          {itinerary.startDate && (
+            <p className="text-xs font-semibold text-primary flex items-center gap-1.5 mt-0.5">
+              <span className="material-symbols-outlined text-[15px]">calendar_today</span>
+              <span>{getFormattedDayDate(itinerary.startDate, activeDay, "long")}</span>
+            </p>
+          )}
+        </div>
         {weatherDays && weatherDays[activeDay] && (
           <span className="px-3 py-1 rounded-full bg-surface-container-low text-xs font-medium text-on-surface flex items-center gap-1.5">
             <span>🌡</span>

@@ -165,12 +165,33 @@ const LOADING_STATUSES = [
   "Synthesizing high-precision day-by-day blueprint...",
 ];
 
+function toISODate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function formatDisplayDate(iso: string): string {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return iso;
+  const date = new Date(y, m - 1, d);
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 export default function PlannerPanel() {
   const searchParams = useSearchParams();
   const initialCity = searchParams?.get("city") || "Kyoto, Japan";
 
   const [city, setCity] = useState(initialCity);
   const [days, setDays] = useState(3);
+  const [startDate, setStartDate] = useState("2026-11-27");
+  const [endDate, setEndDate] = useState("2026-11-29");
   const [budgetTier, setBudgetTier] = useState("Mid-range");
   const [budgetUSD, setBudgetUSD] = useState<number>(1000);
   const [interests, setInterests] = useState<string[]>([
@@ -216,14 +237,67 @@ export default function PlannerPanel() {
     if (qCity) {
       setCity(qCity);
     }
+    const today = new Date();
+    today.setDate(today.getDate() + 1);
+    const start = toISODate(today);
+    setStartDate(start);
+    const end = new Date(today);
+    end.setDate(end.getDate() + days - 1);
+    setEndDate(toISODate(end));
   }, [searchParams]);
 
-  // Handle duration change & sync recommended budget
-  const handleDurationChange = (newDays: number) => {
-    setDays(newDays);
+  // Handle start date change (shifts end date to keep selected duration)
+  const handleStartDateChange = (newStart: string) => {
+    if (!newStart) return;
+    setStartDate(newStart);
+    const [y, m, d] = newStart.split("-").map(Number);
+    if (!y || !m || !d) return;
+    const startObj = new Date(y, m - 1, d);
+    const endObj = new Date(startObj);
+    endObj.setDate(endObj.getDate() + Math.max(1, days) - 1);
+    setEndDate(toISODate(endObj));
+  };
+
+  // Handle end date change (calculates exact days between start and end)
+  const handleEndDateChange = (newEnd: string) => {
+    if (!newEnd) return;
+    if (newEnd < startDate) {
+      setEndDate(startDate);
+      handleDurationChange(1);
+      return;
+    }
+    setEndDate(newEnd);
+    const [y1, m1, d1] = startDate.split("-").map(Number);
+    const [y2, m2, d2] = newEnd.split("-").map(Number);
+    if (!y1 || !m1 || !d1 || !y2 || !m2 || !d2) return;
+    const start = new Date(y1, m1 - 1, d1);
+    const end = new Date(y2, m2 - 1, d2);
+    const diffDays = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+    const computedDays = Math.max(1, Math.min(30, diffDays));
+    setDays(computedDays);
+
     const matchedStyle = BUDGET_STYLES.find((b) => b.key === budgetTier);
     if (matchedStyle) {
-      setBudgetUSD(newDays * matchedStyle.dailyRate);
+      setBudgetUSD(computedDays * matchedStyle.dailyRate);
+    }
+  };
+
+  // Handle duration change & sync end date & recommended budget
+  const handleDurationChange = (newDays: number) => {
+    const validDays = Math.max(1, Math.min(30, newDays));
+    setDays(validDays);
+    if (startDate) {
+      const [y, m, d] = startDate.split("-").map(Number);
+      if (y && m && d) {
+        const startObj = new Date(y, m - 1, d);
+        const endObj = new Date(startObj);
+        endObj.setDate(endObj.getDate() + validDays - 1);
+        setEndDate(toISODate(endObj));
+      }
+    }
+    const matchedStyle = BUDGET_STYLES.find((b) => b.key === budgetTier);
+    if (matchedStyle) {
+      setBudgetUSD(validDays * matchedStyle.dailyRate);
     }
   };
 
@@ -306,6 +380,8 @@ export default function PlannerPanel() {
         body: JSON.stringify({
           city,
           days,
+          startDate,
+          endDate,
           interests,
           budgetTier,
           budgetUSD: Number(budgetUSD) || null,
@@ -326,6 +402,9 @@ export default function PlannerPanel() {
       if (!Array.isArray(normalized.days) || normalized.days.length === 0) {
         throw new Error("Invalid itinerary data received. Please try again.");
       }
+
+      normalized.startDate = startDate;
+      normalized.endDate = endDate;
 
       clearInterval(progressTimer);
       setProgressPercent(100);
@@ -506,50 +585,144 @@ export default function PlannerPanel() {
             </div>
           </div>
 
-          {/* Section 2: Duration */}
+          {/* Section 2: Custom Travel Dates & Duration */}
           <div className="flex flex-col gap-space-sm">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between flex-wrap gap-2">
               <label className="font-title-md text-title-md text-on-surface flex items-center gap-space-xs font-semibold">
                 <span className="material-symbols-outlined text-primary text-[20px]">
-                  calendar_today
+                  calendar_month
                 </span>
-                Duration
+                Travel Dates &amp; Duration
               </label>
-              <span className="font-label-sm text-label-sm text-tertiary flex items-center gap-1 font-medium">
-                <span className="material-symbols-outlined text-[15px]">
-                  event_repeat
-                </span>{" "}
-                Optimal pacing selected
-              </span>
+              <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-fixed/50 text-on-primary-fixed-variant font-label-sm text-label-sm font-semibold shadow-xs">
+                <span className="material-symbols-outlined text-[15px] text-primary">
+                  event_available
+                </span>
+                <span>
+                  {days} {days === 1 ? "Day" : "Days"} • {formatDisplayDate(startDate)} → {formatDisplayDate(endDate)}
+                </span>
+              </div>
             </div>
 
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
-              {DURATION_OPTIONS.map((opt) => {
-                const isActive = days === opt.days;
-                return (
-                  <button
-                    key={opt.days}
-                    type="button"
-                    onClick={() => handleDurationChange(opt.days)}
-                    className={`duration-btn py-3 px-2 rounded-2xl transition-all hover:scale-102 flex flex-col items-center justify-center ${
-                      isActive
-                        ? "bg-gradient-to-r from-primary to-tertiary text-on-primary shadow-md shadow-primary/30 font-bold"
-                        : "bg-surface-container-low/80 hover:bg-surface-container font-label-lg text-label-lg text-on-surface-variant"
-                    }`}
-                  >
-                    <span className={isActive ? "font-bold" : ""}>
-                      {opt.label}
-                    </span>
-                    <span
-                      className={`font-label-sm text-[10px] ${
-                        isActive ? "text-primary-fixed" : "opacity-70"
+            {/* Custom Date Pickers */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 p-4 rounded-2xl bg-surface-container-low/70 border border-surface-container-high/60 shadow-inner">
+              {/* Start Date */}
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="start-date-input"
+                  className="font-label-sm text-xs font-semibold text-on-surface flex items-center gap-1.5"
+                >
+                  <span className="material-symbols-outlined text-[16px] text-primary">
+                    flight_takeoff
+                  </span>
+                  Departure (Start Date)
+                </label>
+                <div className="relative">
+                  <input
+                    id="start-date-input"
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => handleStartDateChange(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl bg-surface-container-lowest font-body-md text-sm text-on-surface border border-outline-variant/60 focus:outline-none focus:ring-2 focus:ring-primary/25 shadow-xs transition-all cursor-pointer font-medium"
+                  />
+                </div>
+              </div>
+
+              {/* End Date */}
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="end-date-input"
+                  className="font-label-sm text-xs font-semibold text-on-surface flex items-center gap-1.5"
+                >
+                  <span className="material-symbols-outlined text-[16px] text-secondary">
+                    flight_land
+                  </span>
+                  Return (End Date)
+                </label>
+                <div className="relative">
+                  <input
+                    id="end-date-input"
+                    type="date"
+                    min={startDate}
+                    value={endDate}
+                    onChange={(e) => handleEndDateChange(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl bg-surface-container-lowest font-body-md text-sm text-on-surface border border-outline-variant/60 focus:outline-none focus:ring-2 focus:ring-primary/25 shadow-xs transition-all cursor-pointer font-medium"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Duration Preset Buttons + Custom Input */}
+            <div className="flex flex-col gap-2 pt-1">
+              <div className="flex items-center justify-between text-xs text-on-surface-variant px-0.5">
+                <span className="font-medium">Quick duration presets:</span>
+                <span className="text-[11px] text-outline">Adjusts return date automatically</span>
+              </div>
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                {DURATION_OPTIONS.map((opt) => {
+                  const isActive = days === opt.days;
+                  return (
+                    <button
+                      key={opt.days}
+                      type="button"
+                      onClick={() => handleDurationChange(opt.days)}
+                      className={`duration-btn py-2.5 px-2 rounded-xl transition-all hover:scale-102 flex flex-col items-center justify-center cursor-pointer ${
+                        isActive
+                          ? "bg-gradient-to-r from-primary to-tertiary text-on-primary shadow-md shadow-primary/25 font-bold scale-102"
+                          : "bg-surface-container-low/80 hover:bg-surface-container font-label-md text-xs text-on-surface-variant"
                       }`}
                     >
-                      {opt.subtitle}
-                    </span>
+                      <span className={isActive ? "font-bold text-xs" : "text-xs"}>
+                        {opt.label}
+                      </span>
+                      <span
+                        className={`font-label-sm text-[10px] ${
+                          isActive ? "text-primary-fixed" : "opacity-70"
+                        }`}
+                      >
+                        {opt.subtitle}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Custom Exact Days Stepper */}
+              <div className="flex items-center justify-between p-3 rounded-xl bg-surface-container-low/40 border border-surface-container-high/40 mt-1">
+                <span className="text-xs font-medium text-on-surface flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-[16px] text-tertiary">
+                    edit_calendar
+                  </span>
+                  Custom Number of Days:
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleDurationChange(days - 1)}
+                    disabled={days <= 1}
+                    className="w-7 h-7 rounded-lg bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-sm font-bold text-on-surface hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                  >
+                    -
                   </button>
-                );
-              })}
+                  <input
+                    type="number"
+                    min="1"
+                    max="30"
+                    value={days}
+                    onChange={(e) => handleDurationChange(parseInt(e.target.value) || 1)}
+                    className="w-14 px-2 py-1 rounded-lg bg-surface-container-lowest text-center font-bold text-xs text-primary border border-outline-variant focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleDurationChange(days + 1)}
+                    disabled={days >= 30}
+                    className="w-7 h-7 rounded-lg bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-sm font-bold text-on-surface hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                  >
+                    +
+                  </button>
+                  <span className="text-xs text-on-surface-variant font-medium">days</span>
+                </div>
+              </div>
             </div>
           </div>
 
