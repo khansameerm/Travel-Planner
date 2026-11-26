@@ -4,6 +4,11 @@ import { useEffect, useState } from "react";
 import { Day, Itinerary, TimeSlot } from "../types/trip";
 import { usePDF } from "../hooks/usePDF";
 import { WeatherDay } from "../hooks/useWeather";
+import {
+  convertCurrency,
+  formatCurrencyAmount,
+  getLocalCurrencyForCity,
+} from "../lib/currency";
 
 const TIME_SLOTS = [
   { key: "morning", label: "Morning", icon: "🌤", defaultTime: "09:00 AM", index: 0 },
@@ -22,6 +27,8 @@ interface Props {
   onDayChange?: (day: number) => void;
   selectedSpotIndex?: number | null;
   onSelectSpot?: (index: number) => void;
+  activeCurrency?: string;
+  onCurrencyChange?: (currency: string) => void;
 }
 
 function SpotCard({
@@ -33,6 +40,7 @@ function SpotCard({
   city,
   isSelected,
   onClick,
+  activeCurrency = "USD",
 }: {
   slotKey: "morning" | "afternoon" | "evening";
   label: string;
@@ -42,9 +50,20 @@ function SpotCard({
   city: string;
   isSelected?: boolean;
   onClick?: () => void;
+  activeCurrency?: string;
 }) {
   const [imgUrl, setImgUrl] = useState<string | null>(slot.image || null);
   const [imgLoaded, setImgLoaded] = useState(false);
+
+  const localCurrency = getLocalCurrencyForCity(city);
+  const convertedCost =
+    slot.est_cost_usd !== undefined
+      ? convertCurrency(slot.est_cost_usd, "USD", activeCurrency)
+      : null;
+  const localCost =
+    slot.est_cost_usd !== undefined
+      ? convertCurrency(slot.est_cost_usd, "USD", localCurrency.code)
+      : null;
 
   useEffect(() => {
     if (slot.image) {
@@ -138,9 +157,16 @@ function SpotCard({
               Viewing on Map
             </span>
           )}
-          {slot.est_cost_usd !== undefined && (
-            <span className="px-2 py-0.5 rounded-full bg-secondary-fixed/50 text-on-secondary-fixed text-[11px] font-semibold ml-auto">
-              Est. ${slot.est_cost_usd} USD
+          {slot.est_cost_usd !== undefined && convertedCost !== null && (
+            <span className="px-2.5 py-0.5 rounded-full bg-secondary-fixed/50 text-on-secondary-fixed text-[11px] font-semibold ml-auto flex items-center gap-1 shadow-2xs">
+              <span>Est. {formatCurrencyAmount(convertedCost, activeCurrency)}</span>
+              {activeCurrency !== localCurrency.code &&
+                localCurrency.code !== "USD" &&
+                localCost !== null && (
+                  <span className="text-[10px] opacity-75 font-normal">
+                    ({formatCurrencyAmount(localCost, localCurrency.code)})
+                  </span>
+                )}
             </span>
           )}
         </div>
@@ -199,6 +225,8 @@ const ItineraryPanel = ({
   onDayChange,
   selectedSpotIndex,
   onSelectSpot,
+  activeCurrency = "USD",
+  onCurrencyChange,
 }: Props) => {
   const [internalActiveDay, setInternalActiveDay] = useState(0);
   const activeDay = controlledActiveDay !== undefined ? controlledActiveDay : internalActiveDay;
@@ -321,6 +349,7 @@ const ItineraryPanel = ({
               city={itinerary.city}
               isSelected={selectedSpotIndex === index}
               onClick={() => onSelectSpot?.(index)}
+              activeCurrency={activeCurrency}
             />
           );
         })}
@@ -350,7 +379,7 @@ const ItineraryPanel = ({
 
         <button
           type="button"
-          onClick={() => downloadPDF(itinerary, interests, weatherDays)}
+          onClick={() => downloadPDF(itinerary, interests, weatherDays, activeCurrency)}
           className="flex items-center gap-2 bg-surface-container-lowest hover:bg-surface-container border border-surface-container-highest text-on-surface rounded-xl px-5 py-2.5 font-label-md text-label-md transition-all active:scale-95 cursor-pointer shadow-xs"
         >
           <span className="material-symbols-outlined text-base text-primary">

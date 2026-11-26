@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { Itinerary } from "../types/trip";
+import { convertCurrency, formatCurrencyAmount } from "../lib/currency";
 
 // Clean weather condition text without Unicode emojis (which corrupt in standard jsPDF fonts)
 function getWeatherConditionText(code: number): string {
@@ -33,7 +34,8 @@ export function usePDF() {
     async (
       itinerary: Itinerary,
       interests: string[],
-      weatherDays?: { maxTemp: number; minTemp: number; weatherCode: number }[]
+      weatherDays?: { maxTemp: number; minTemp: number; weatherCode: number }[],
+      activeCurrency: string = "USD"
     ) => {
       const { default: jsPDF } = await import("jspdf");
 
@@ -95,8 +97,11 @@ export function usePDF() {
       doc.setFontSize(8.5);
       doc.setTextColor(224, 231, 255);
       const cleanInterests = interests.map(sanitizeText).join(" • ");
-      const budgetText = itinerary.estimated_budget_usd
-        ? `  |  Budget: ~$${itinerary.estimated_budget_usd} USD`
+      const convertedBudget = itinerary.estimated_budget_usd
+        ? convertCurrency(itinerary.estimated_budget_usd, "USD", activeCurrency)
+        : null;
+      const budgetText = convertedBudget
+        ? `  |  Budget: ~${formatCurrencyAmount(convertedBudget, activeCurrency)}`
         : "";
       doc.text(`Interests: ${cleanInterests}${budgetText}`, margin, 34);
 
@@ -262,11 +267,17 @@ export function usePDF() {
 
           // Cost if available (Right aligned)
           if (slot.data.est_cost_usd !== undefined && slot.data.est_cost_usd !== null) {
+            const convertedSpot = convertCurrency(
+              slot.data.est_cost_usd,
+              "USD",
+              activeCurrency
+            );
+            const formattedCost = `Est. ${formatCurrencyAmount(convertedSpot, activeCurrency)}`;
             doc.setFontSize(7.5);
             doc.setFont("helvetica", "bold");
             doc.setTextColor(...slate600);
             doc.text(
-              `Est. $${slot.data.est_cost_usd} USD`,
+              formattedCost,
               margin + contentW - 5,
               y + 5.5,
               { align: "right" }

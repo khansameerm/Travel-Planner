@@ -12,6 +12,12 @@ import WeatherStrip from "./WeatherStrip";
 import { useSavedTrips } from "../hooks/useSavedTrip";
 import { useAuth } from "../hooks/useAuth";
 import Link from "next/link";
+import CurrencyConverter from "./CurrencyConverter";
+import {
+  convertCurrency,
+  formatCurrencyAmount,
+  getLocalCurrencyForCity,
+} from "../lib/currency";
 
 interface InterestOption {
   key: string;
@@ -192,8 +198,11 @@ export default function PlannerPanel() {
   const [days, setDays] = useState(3);
   const [startDate, setStartDate] = useState("2026-11-27");
   const [endDate, setEndDate] = useState("2026-11-29");
+  const [currency, setCurrency] = useState<string>("USD");
   const [budgetTier, setBudgetTier] = useState("Mid-range");
   const [budgetUSD, setBudgetUSD] = useState<number>(1000);
+
+  const localCurrency = getLocalCurrencyForCity(city);
   const [interests, setInterests] = useState<string[]>([
     "Food",
     "Nature",
@@ -726,96 +735,141 @@ export default function PlannerPanel() {
             </div>
           </div>
 
-          {/* Section 3 & 4: Budget Dual Matrix */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-5 rounded-2xl bg-surface-container-low/40">
-            {/* Budget Style */}
-            <div className="flex flex-col gap-space-sm">
-              <label className="font-title-md text-title-md text-on-surface flex items-center gap-space-xs font-semibold">
+          {/* Section 3 & 4: Budget Dual Matrix & Currency Converter */}
+          <div className="p-5 rounded-2xl bg-surface-container-low/40 flex flex-col gap-4 border border-surface-container-high/40">
+            {/* Currency Converter & Dropdown Header Bar */}
+            <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-surface-container-high/60">
+              <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-secondary text-[20px]">
-                  account_balance_wallet
+                  currency_exchange
                 </span>
-                Budget Style
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                {BUDGET_STYLES.map((style) => {
-                  const isActive = budgetTier === style.key;
-                  return (
-                    <button
-                      key={style.key}
-                      type="button"
-                      onClick={() => handleBudgetStyleChange(style.key)}
-                      className={`p-3 rounded-xl transition-all flex items-center justify-between font-label-md text-label-md ${
-                        isActive
-                          ? "bg-gradient-to-r from-primary to-secondary text-on-primary shadow-sm shadow-primary/20 font-semibold"
-                          : "bg-surface-container-lowest/80 text-on-surface-variant hover:bg-surface-container"
-                      }`}
-                    >
-                      <span>{style.label}</span>
-                      <span
-                        className={`text-xs font-semibold ${
-                          isActive ? "text-secondary-fixed" : "text-outline"
-                        }`}
-                      >
-                        {style.symbol}
-                      </span>
-                    </button>
-                  );
-                })}
+                <div>
+                  <h3 className="font-title-md text-sm font-bold text-on-surface">
+                    Budget &amp; Currency Converter
+                  </h3>
+                  <p className="text-[11px] text-on-surface-variant">
+                    Convert between International ({currency}) and {city} Local ({localCurrency.code})
+                  </p>
+                </div>
               </div>
+              <CurrencyConverter
+                city={city}
+                activeCurrency={currency}
+                onCurrencyChange={setCurrency}
+                tripBudgetUSD={budgetUSD}
+              />
             </div>
 
-            {/* Total Budget Input & Allocation Hint */}
-            <div className="flex flex-col gap-space-sm justify-between">
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="budget-input"
-                  className="font-title-md text-title-md text-on-surface flex items-center gap-space-xs font-semibold"
-                >
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Budget Style */}
+              <div className="flex flex-col gap-space-sm">
+                <label className="font-title-md text-title-md text-on-surface flex items-center gap-space-xs font-semibold">
                   <span className="material-symbols-outlined text-secondary text-[20px]">
-                    payments
+                    account_balance_wallet
                   </span>
-                  Total Budget (USD)
+                  Budget Style
                 </label>
-                <span className="font-label-sm text-label-sm px-2.5 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-medium">
-                  Avg. ${dailyRate}/day
-                </span>
-              </div>
-
-              <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-4 flex items-center font-title-lg text-title-lg text-on-surface-variant pointer-events-none">
-                  $
-                </span>
-                <input
-                  id="budget-input"
-                  type="number"
-                  min="100"
-                  step="50"
-                  value={budgetUSD}
-                  onChange={(e) => setBudgetUSD(Number(e.target.value) || 0)}
-                  className="w-full pl-9 pr-14 py-3 rounded-xl bg-surface-container-lowest/90 font-title-lg text-title-lg font-bold text-on-surface focus:outline-none focus:ring-4 focus:ring-secondary/15 transition-all shadow-inner"
-                />
-                <span className="absolute inset-y-0 right-0 pr-4 flex items-center font-label-sm text-label-sm text-outline pointer-events-none">
-                  USD
-                </span>
-              </div>
-
-              {/* Micro Breakdown Bar Visualization */}
-              <div className="flex flex-col gap-1.5 pt-1">
-                <div className="flex justify-between font-label-sm text-[11px] text-on-surface-variant">
-                  <span>Stay: 45%</span>
-                  <span>Food &amp; Dining: 30%</span>
-                  <span>Activities: 25%</span>
+                <div className="grid grid-cols-2 gap-2">
+                  {BUDGET_STYLES.map((style) => {
+                    const isActive = budgetTier === style.key;
+                    return (
+                      <button
+                        key={style.key}
+                        type="button"
+                        onClick={() => handleBudgetStyleChange(style.key)}
+                        className={`p-3 rounded-xl transition-all flex items-center justify-between font-label-md text-label-md ${
+                          isActive
+                            ? "bg-gradient-to-r from-primary to-secondary text-on-primary shadow-sm shadow-primary/20 font-semibold"
+                            : "bg-surface-container-lowest/80 text-on-surface-variant hover:bg-surface-container"
+                        }`}
+                      >
+                        <span>{style.label}</span>
+                        <span
+                          className={`text-xs font-semibold ${
+                            isActive ? "text-secondary-fixed" : "text-outline"
+                          }`}
+                        >
+                          {style.symbol}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-                <div className="w-full h-2 rounded-full bg-surface-container overflow-hidden flex">
-                  <div className="h-full bg-primary" style={{ width: "45%" }} />
-                  <div
-                    className="h-full bg-secondary"
-                    style={{ width: "30%" }}
-                  />
-                  <div
-                    className="h-full bg-tertiary"
-                    style={{ width: "25%" }}
-                  />
+              </div>
+
+              {/* Total Budget Input & Allocation Hint */}
+              <div className="flex flex-col gap-space-sm justify-between">
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="budget-input"
+                    className="font-title-md text-title-md text-on-surface flex items-center gap-space-xs font-semibold"
+                  >
+                    <span className="material-symbols-outlined text-secondary text-[20px]">
+                      payments
+                    </span>
+                    Total Budget (USD)
+                  </label>
+                  <span className="font-label-sm text-label-sm px-2.5 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-medium">
+                    Avg. ${dailyRate}/day
+                  </span>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <div className="relative">
+                    <span className="absolute inset-y-0 left-0 pl-4 flex items-center font-title-lg text-title-lg text-on-surface-variant pointer-events-none">
+                      $
+                    </span>
+                    <input
+                      id="budget-input"
+                      type="number"
+                      min="100"
+                      step="50"
+                      value={budgetUSD}
+                      onChange={(e) => setBudgetUSD(Number(e.target.value) || 0)}
+                      className="w-full pl-9 pr-14 py-3 rounded-xl bg-surface-container-lowest/90 font-title-lg text-title-lg font-bold text-on-surface focus:outline-none focus:ring-4 focus:ring-secondary/15 transition-all shadow-inner"
+                    />
+                    <span className="absolute inset-y-0 right-0 pr-4 flex items-center font-label-sm text-label-sm text-outline pointer-events-none">
+                      USD
+                    </span>
+                  </div>
+
+                  {/* Real-time local & selected currency conversion readout */}
+                  <div className="flex items-center justify-between text-xs px-1">
+                    <span className="text-on-surface-variant flex items-center gap-1">
+                      <span>📍 Local ({localCurrency.code}):</span>
+                      <strong className="text-secondary font-bold">
+                        {formatCurrencyAmount(
+                          convertCurrency(budgetUSD, "USD", localCurrency.code),
+                          localCurrency.code
+                        )}
+                      </strong>
+                    </span>
+                    {currency !== "USD" && currency !== localCurrency.code && (
+                      <span className="text-primary font-semibold">
+                        ≈ {formatCurrencyAmount(convertCurrency(budgetUSD, "USD", currency), currency)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Micro Breakdown Bar Visualization */}
+                <div className="flex flex-col gap-1.5 pt-1">
+                  <div className="flex justify-between font-label-sm text-[11px] text-on-surface-variant">
+                    <span>Stay: 45%</span>
+                    <span>Food &amp; Dining: 30%</span>
+                    <span>Activities: 25%</span>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-surface-container overflow-hidden flex">
+                    <div className="h-full bg-primary" style={{ width: "45%" }} />
+                    <div
+                      className="h-full bg-secondary"
+                      style={{ width: "30%" }}
+                    />
+                    <div
+                      className="h-full bg-tertiary"
+                      style={{ width: "25%" }}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -1028,7 +1082,13 @@ export default function PlannerPanel() {
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
+              <CurrencyConverter
+                city={itinerary.city || city}
+                activeCurrency={currency}
+                onCurrencyChange={setCurrency}
+                tripBudgetUSD={budgetUSD}
+              />
               <button
                 type="button"
                 onClick={() => {
@@ -1057,6 +1117,8 @@ export default function PlannerPanel() {
               onDayChange={handleDayChange}
               selectedSpotIndex={selectedSpotIndex}
               onSelectSpot={handleSelectSpot}
+              activeCurrency={currency}
+              onCurrencyChange={setCurrency}
             />
             <MapPanel
               itinerary={itinerary}
