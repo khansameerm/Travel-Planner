@@ -482,6 +482,7 @@ export default function PlannerPanel() {
               </div>
               <input
                 id="destination-input"
+                suppressHydrationWarning
                 type="text"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
@@ -491,6 +492,7 @@ export default function PlannerPanel() {
               />
               <button
                 type="button"
+                suppressHydrationWarning
                 onClick={handleSurpriseMe}
                 className="absolute right-3 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-surface-container font-label-sm text-label-sm text-primary hover:bg-primary hover:text-on-primary transition-all flex items-center gap-1 shadow-sm active:scale-95"
               >
@@ -683,6 +685,7 @@ export default function PlannerPanel() {
                   </span>
                   <input
                     id="budget-input"
+                    suppressHydrationWarning
                     type="number"
                     min="10"
                     step={activeCurr.rateToUSD > 50 ? "1000" : "50"}

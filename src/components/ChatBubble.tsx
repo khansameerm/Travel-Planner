@@ -190,6 +190,8 @@ export default function ChatBubble({ city }: Props) {
 
       {/* Bubble butonu */}
       <button
+        type="button"
+        suppressHydrationWarning
         onClick={() => setOpen((prev) => !prev)}
         className="w-14 h-14 bg-gradient-to-br from-violet-500 to-indigo-500 hover:from-violet-600 hover:to-indigo-600 rounded-full shadow-lg flex items-center justify-center transition"
       >

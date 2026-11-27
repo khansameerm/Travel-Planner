@@ -102,6 +102,7 @@ export default function CurrencySelector({ value, onChange, className = "" }: Pr
       {/* Trigger Button Pill */}
       <button
         type="button"
+        suppressHydrationWarning
         onClick={() => setIsOpen((prev) => !prev)}
         aria-haspopup="listbox"
         aria-expanded={isOpen}

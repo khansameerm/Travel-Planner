@@ -78,11 +78,20 @@ export function formatCurrencyAmount(
     return `${curr.symbol}${(amount / 1000000).toFixed(1)}M ${curr.code}`;
   }
 
-  const decimals = options.maximumFractionDigits ?? (isHighDenom ? 0 : 2);
+  const maxDecimals =
+    options.maximumFractionDigits !== undefined
+      ? Math.max(0, options.maximumFractionDigits)
+      : isHighDenom
+      ? 0
+      : 2;
+  const minDecimals = Math.min(
+    maxDecimals,
+    isHighDenom ? 0 : amount % 1 === 0 ? 0 : 2
+  );
 
   const formattedNum = new Intl.NumberFormat("en-US", {
-    minimumFractionDigits: isHighDenom ? 0 : amount % 1 === 0 ? 0 : 2,
-    maximumFractionDigits: decimals,
+    minimumFractionDigits: minDecimals,
+    maximumFractionDigits: maxDecimals,
   }).format(amount);
 
   const separator = curr.symbol.length > 1 ? " " : "";
