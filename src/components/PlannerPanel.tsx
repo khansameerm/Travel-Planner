@@ -180,7 +180,8 @@ export default function PlannerPanel() {
   const [days, setDays] = useState(3);
   const [currency, setCurrency] = useState<string>("USD");
   const [budgetTier, setBudgetTier] = useState("Mid-range");
-  const [budgetUSD, setBudgetUSD] = useState<number>(1000);
+  const [budgetAmount, setBudgetAmount] = useState<number>(1000);
+  const prevCurrencyRef = useRef<string>("USD");
   const [interests, setInterests] = useState<string[]>([
     "Food",
     "Nature",
@@ -225,14 +226,34 @@ export default function PlannerPanel() {
       setCity(qCity);
     }
     const savedCur = localStorage.getItem("voyage_preferred_currency");
-    if (savedCur && SUPPORTED_CURRENCIES[savedCur]) setCurrency(savedCur);
+    if (savedCur && SUPPORTED_CURRENCIES[savedCur]) {
+      setCurrency(savedCur);
+      const prevCode = prevCurrencyRef.current;
+      if (prevCode !== savedCur) {
+        setBudgetAmount((prev) => Math.max(1, Math.round(convertCurrency(prev, prevCode, savedCur))));
+        prevCurrencyRef.current = savedCur;
+      }
+    }
 
     const onCurChange = (e: any) => {
-      if (e.detail && SUPPORTED_CURRENCIES[e.detail]) setCurrency(e.detail);
+      if (e.detail && SUPPORTED_CURRENCIES[e.detail]) {
+        const newCode = e.detail;
+        const prevCode = prevCurrencyRef.current;
+        setCurrency(newCode);
+        if (prevCode !== newCode) {
+          setBudgetAmount((prev) => Math.max(1, Math.round(convertCurrency(prev, prevCode, newCode))));
+          prevCurrencyRef.current = newCode;
+        }
+      }
     };
     window.addEventListener("currency_change", onCurChange);
     return () => window.removeEventListener("currency_change", onCurChange);
   }, [searchParams]);
+
+  // Active currency details & dynamic budget conversions
+  const activeCurr = SUPPORTED_CURRENCIES[currency] || SUPPORTED_CURRENCIES.USD;
+  const localCurrency = getLocalCurrencyForCity(city);
+  const dailyRateInCurrency = Math.max(1, Math.round(Number(budgetAmount || 0) / (days || 1)));
 
   // Handle duration change & sync recommended budget
   const handleDurationChange = (newDays: number) => {
@@ -240,7 +261,8 @@ export default function PlannerPanel() {
     setDays(validDays);
     const matchedStyle = BUDGET_STYLES.find((b) => b.key === budgetTier);
     if (matchedStyle) {
-      setBudgetUSD(validDays * matchedStyle.dailyRate);
+      const dailyInCur = Math.round(matchedStyle.dailyRate * activeCurr.rateToUSD);
+      setBudgetAmount(validDays * dailyInCur);
     }
   };
 
@@ -249,7 +271,8 @@ export default function PlannerPanel() {
     setBudgetTier(styleKey);
     const matchedStyle = BUDGET_STYLES.find((b) => b.key === styleKey);
     if (matchedStyle) {
-      setBudgetUSD(days * matchedStyle.dailyRate);
+      const dailyInCur = Math.round(matchedStyle.dailyRate * activeCurr.rateToUSD);
+      setBudgetAmount(days * dailyInCur);
     }
   };
 
@@ -269,7 +292,7 @@ export default function PlannerPanel() {
     setCity(randomPick.city);
     setDays(randomPick.days);
     setBudgetTier(randomPick.style);
-    setBudgetUSD(randomPick.budget);
+    setBudgetAmount(Math.round(randomPick.budget * activeCurr.rateToUSD));
     setInterests(randomPick.interests);
   };
 
@@ -278,16 +301,10 @@ export default function PlannerPanel() {
     setCity(preview.destination);
     setDays(preview.days);
     setBudgetTier(preview.style);
-    setBudgetUSD(preview.budget);
+    setBudgetAmount(Math.round(preview.budget * activeCurr.rateToUSD));
     setInterests(preview.interests);
     formCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
-
-  // Active currency details & dynamic budget conversions
-  const activeCurr = SUPPORTED_CURRENCIES[currency] || SUPPORTED_CURRENCIES.USD;
-  const localCurrency = getLocalCurrencyForCity(city);
-  const budgetInCurrency = Math.round(Number(budgetUSD || 0) * activeCurr.rateToUSD);
-  const dailyRateInCurrency = Math.max(1, Math.round(budgetInCurrency / (days || 1)));
 
   // Save generated trip
   const handleSave = async () => {
@@ -328,7 +345,7 @@ export default function PlannerPanel() {
           days,
           interests,
           budgetTier,
-          budgetUSD: Number(budgetUSD) || null,
+          budgetUSD: Math.max(1, Math.round(budgetAmount / activeCurr.rateToUSD)),
           pacing,
           crowdAvoidance,
         }),
@@ -537,12 +554,6 @@ export default function PlannerPanel() {
                 </span>
                 Duration
               </label>
-              <span className="font-label-sm text-label-sm text-tertiary flex items-center gap-1 font-medium">
-                <span className="material-symbols-outlined text-[15px]">
-                  event_repeat
-                </span>{" "}
-                Optimal pacing selected
-              </span>
             </div>
 
             {/* Quick duration presets */}
@@ -679,25 +690,24 @@ export default function PlannerPanel() {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <div className="relative">
-                  <span className="absolute inset-y-0 left-0 pl-4 flex items-center font-title-lg text-title-lg text-on-surface-variant pointer-events-none font-bold">
+                <div className="flex items-center rounded-xl bg-surface-container-lowest/90 border border-outline-variant/40 px-3.5 py-2 shadow-inner focus-within:border-secondary focus-within:ring-4 focus-within:ring-secondary/15 transition-all">
+                  <span className="font-title-lg text-title-lg font-bold text-on-surface-variant shrink-0 select-none pr-3 border-r border-outline-variant/40">
                     {activeCurr.symbol}
                   </span>
                   <input
                     id="budget-input"
                     suppressHydrationWarning
                     type="number"
-                    min="10"
-                    step={activeCurr.rateToUSD > 50 ? "1000" : "50"}
-                    value={budgetInCurrency}
+                    min="1"
+                    step="1"
+                    value={budgetAmount === 0 ? "" : budgetAmount}
                     onChange={(e) => {
-                      const val = Number(e.target.value) || 0;
-                      const usdVal = Math.max(1, Math.round(val / activeCurr.rateToUSD));
-                      setBudgetUSD(usdVal);
+                      const val = e.target.value;
+                      setBudgetAmount(val === "" ? 0 : Math.max(0, parseInt(val, 10) || 0));
                     }}
-                    className="w-full pl-12 pr-16 py-3 rounded-xl bg-surface-container-lowest/90 font-title-lg text-title-lg font-bold text-on-surface focus:outline-none focus:ring-4 focus:ring-secondary/15 transition-all shadow-inner"
+                    className="w-full px-3 py-1 bg-transparent font-title-lg text-title-lg font-bold text-on-surface focus:outline-none min-w-0"
                   />
-                  <span className="absolute inset-y-0 right-0 pr-4 flex items-center font-label-sm text-label-sm text-outline pointer-events-none font-bold">
+                  <span className="font-label-sm text-label-sm font-bold text-outline shrink-0 select-none pl-3 border-l border-outline-variant/40">
                     {activeCurr.code}
                   </span>
                 </div>
@@ -705,10 +715,10 @@ export default function PlannerPanel() {
                 {/* Real-time currency conversions under input */}
                 {activeCurr.code !== "USD" && (
                   <div className="flex items-center justify-between text-[11px] px-1 text-on-surface-variant font-medium">
-                    <span>≈ ${budgetUSD.toLocaleString()} USD</span>
+                    <span>≈ ${Math.round(budgetAmount / activeCurr.rateToUSD).toLocaleString()} USD</span>
                     {localCurrency.code !== "USD" && localCurrency.code !== activeCurr.code && (
                       <span className="text-secondary font-semibold">
-                        ≈ {formatCurrencyAmount(convertCurrency(budgetUSD, "USD", localCurrency.code), localCurrency.code)} ({localCurrency.code})
+                        ≈ {formatCurrencyAmount(convertCurrency(budgetAmount, activeCurr.code, localCurrency.code), localCurrency.code)}
                       </span>
                     )}
                   </div>
@@ -949,7 +959,7 @@ export default function PlannerPanel() {
                 city={itinerary.city || city}
                 activeCurrency={currency}
                 onCurrencyChange={setCurrency}
-                tripBudgetUSD={budgetUSD}
+                tripBudgetUSD={Math.round(budgetAmount / activeCurr.rateToUSD)}
               />
               <button
                 type="button"
