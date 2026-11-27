@@ -64,9 +64,13 @@ export default function CurrencyConverter({
       {/* 1. Main Currency Selector Pill */}
       <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-surface-container-lowest/80 backdrop-blur-md border border-surface-container-high/60 shadow-xs">
         {/* Quick Dropdown Menu */}
-        <div className="flex items-center gap-1 px-2.5 py-1">
-          <span className="text-sm">
-            {SUPPORTED_CURRENCIES[activeCurrency]?.flag || "🌐"}
+        <div className="flex items-center gap-1.5 px-2.5 py-1">
+          <span className="relative flex items-center justify-center w-4.5 h-3 rounded-xs overflow-hidden border border-black/10 shadow-2xs shrink-0 bg-surface-container">
+            <img
+              src={`https://flagcdn.com/w40/${SUPPORTED_CURRENCIES[activeCurrency]?.countryCode || "us"}.png`}
+              alt="Flag"
+              className="w-full h-full object-cover"
+            />
           </span>
           <select
             value={activeCurrency}
@@ -196,28 +200,26 @@ export default function CurrencyConverter({
                     className="flex-1 bg-transparent font-title-md text-base font-bold text-on-surface focus:outline-none"
                     placeholder="0.00"
                   />
-                  <select
-                    value={fromCode}
-                    onChange={(e) => setFromCode(e.target.value)}
-                    className="px-2 py-1 rounded-lg bg-surface-container-lowest font-bold text-xs text-on-surface border border-outline-variant/60 cursor-pointer"
-                  >
-                    <option value="USD">🇺🇸 USD</option>
-                    <option value="EUR">🇪🇺 EUR</option>
-                    <option value="GBP">🇬🇧 GBP</option>
-                    <option value="CAD">🇨🇦 CAD</option>
-                    <option value="AUD">🇦🇺 AUD</option>
-                    <option value={localCurrency.code}>
-                      {localCurrency.flag} {localCurrency.code} (Local)
-                    </option>
-                    <option value="JPY">🇯🇵 JPY</option>
-                    <option value="IDR">🇮🇩 IDR</option>
-                    <option value="AED">🇦🇪 AED</option>
-                    <option value="PKR">🇵🇰 PKR</option>
-                    <option value="TRY">🇹🇷 TRY</option>
-                    <option value="THB">🇹🇭 THB</option>
-                    <option value="SAR">🇸🇦 SAR</option>
-                    <option value="INR">🇮🇳 INR</option>
-                  </select>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="relative flex items-center justify-center w-5 h-3.5 rounded-xs overflow-hidden border border-black/10 shadow-2xs shrink-0 bg-surface-container">
+                      <img
+                        src={`https://flagcdn.com/w40/${fromCurr.countryCode}.png`}
+                        alt={`${fromCurr.name} flag`}
+                        className="w-full h-full object-cover"
+                      />
+                    </span>
+                    <select
+                      value={fromCode}
+                      onChange={(e) => setFromCode(e.target.value)}
+                      className="px-2 py-1 rounded-lg bg-surface-container-lowest font-bold text-xs text-on-surface border border-outline-variant/60 cursor-pointer"
+                    >
+                      {Object.values(SUPPORTED_CURRENCIES).map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.code} - {c.name} ({c.symbol})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               </div>
 
@@ -251,28 +253,26 @@ export default function CurrencyConverter({
                       ? Math.round(converted).toLocaleString()
                       : converted.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
-                  <select
-                    value={toCode}
-                    onChange={(e) => setToCode(e.target.value)}
-                    className="px-2 py-1 rounded-lg bg-surface-container-lowest font-bold text-xs text-on-surface border border-outline-variant/60 cursor-pointer"
-                  >
-                    <option value={localCurrency.code}>
-                      {localCurrency.flag} {localCurrency.code} (Local)
-                    </option>
-                    <option value="USD">🇺🇸 USD</option>
-                    <option value="EUR">🇪🇺 EUR</option>
-                    <option value="GBP">🇬🇧 GBP</option>
-                    <option value="CAD">🇨🇦 CAD</option>
-                    <option value="AUD">🇦🇺 AUD</option>
-                    <option value="JPY">🇯🇵 JPY</option>
-                    <option value="IDR">🇮🇩 IDR</option>
-                    <option value="AED">🇦🇪 AED</option>
-                    <option value="PKR">🇵🇰 PKR</option>
-                    <option value="TRY">🇹🇷 TRY</option>
-                    <option value="THB">🇹🇭 THB</option>
-                    <option value="SAR">🇸🇦 SAR</option>
-                    <option value="INR">🇮🇳 INR</option>
-                  </select>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="relative flex items-center justify-center w-5 h-3.5 rounded-xs overflow-hidden border border-black/10 shadow-2xs shrink-0 bg-surface-container">
+                      <img
+                        src={`https://flagcdn.com/w40/${toCurr.countryCode}.png`}
+                        alt={`${toCurr.name} flag`}
+                        className="w-full h-full object-cover"
+                      />
+                    </span>
+                    <select
+                      value={toCode}
+                      onChange={(e) => setToCode(e.target.value)}
+                      className="px-2 py-1 rounded-lg bg-surface-container-lowest font-bold text-xs text-on-surface border border-outline-variant/60 cursor-pointer"
+                    >
+                      {Object.values(SUPPORTED_CURRENCIES).map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.code} - {c.name} ({c.symbol})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               </div>
             </div>

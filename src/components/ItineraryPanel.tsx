@@ -266,8 +266,13 @@ const ItineraryPanel = ({
           </div>
         </div>
 
-        {/* Interests Pills */}
-        <div className="flex flex-wrap gap-1.5">
+        {/* Interests & Converted Budget Badges */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {itinerary.estimated_budget_usd && (
+            <span className="px-3 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed text-[11px] font-bold shadow-2xs">
+              Budget: ~{formatCurrencyAmount(convertCurrency(itinerary.estimated_budget_usd, "USD", activeCurrency), activeCurrency)}
+            </span>
+          )}
           {interests.map((i) => (
             <span
               key={i}

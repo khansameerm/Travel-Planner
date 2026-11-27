@@ -4,26 +4,29 @@ export interface CurrencyInfo {
   symbol: string;
   rateToUSD: number; // 1 USD = rateToUSD in target currency
   flag: string;
+  countryCode: string; // ISO 3166-1 alpha-2 code for flag image (flagcdn)
   isInternational?: boolean;
 }
 
 export const SUPPORTED_CURRENCIES: Record<string, CurrencyInfo> = {
-  USD: { code: "USD", name: "US Dollar", symbol: "$", rateToUSD: 1.0, flag: "🇺🇸", isInternational: true },
-  EUR: { code: "EUR", name: "Euro", symbol: "€", rateToUSD: 0.95, flag: "🇪🇺", isInternational: true },
-  GBP: { code: "GBP", name: "British Pound", symbol: "£", rateToUSD: 0.79, flag: "🇬🇧", isInternational: true },
-  JPY: { code: "JPY", name: "Japanese Yen", symbol: "¥", rateToUSD: 154.5, flag: "🇯🇵" },
-  AED: { code: "AED", name: "UAE Dirham", symbol: "AED", rateToUSD: 3.67, flag: "🇦🇪" },
-  IDR: { code: "IDR", name: "Indonesian Rupiah", symbol: "Rp", rateToUSD: 15950, flag: "🇮🇩" },
-  PKR: { code: "PKR", name: "Pakistani Rupee", symbol: "Rs", rateToUSD: 278.5, flag: "🇵🇰" },
-  CAD: { code: "CAD", name: "Canadian Dollar", symbol: "CA$", rateToUSD: 1.41, flag: "🇨🇦", isInternational: true },
-  AUD: { code: "AUD", name: "Australian Dollar", symbol: "AU$", rateToUSD: 1.54, flag: "🇦🇺", isInternational: true },
-  CHF: { code: "CHF", name: "Swiss Franc", symbol: "CHF", rateToUSD: 0.88, flag: "🇨🇭", isInternational: true },
-  TRY: { code: "TRY", name: "Turkish Lira", symbol: "₺", rateToUSD: 34.8, flag: "🇹🇷" },
-  THB: { code: "THB", name: "Thai Baht", symbol: "฿", rateToUSD: 34.5, flag: "🇹🇭" },
-  SGD: { code: "SGD", name: "Singapore Dollar", symbol: "SG$", rateToUSD: 1.34, flag: "🇸🇬", isInternational: true },
-  SAR: { code: "SAR", name: "Saudi Riyal", symbol: "SAR", rateToUSD: 3.75, flag: "🇸🇦" },
-  INR: { code: "INR", name: "Indian Rupee", symbol: "₹", rateToUSD: 84.5, flag: "🇮🇳" },
-  CNY: { code: "CNY", name: "Chinese Yuan", symbol: "¥", rateToUSD: 7.24, flag: "🇨🇳" },
+  USD: { code: "USD", name: "US Dollar", symbol: "$", rateToUSD: 1.0, flag: "🇺🇸", countryCode: "us", isInternational: true },
+  PKR: { code: "PKR", name: "Pakistani Rupee", symbol: "Rs", rateToUSD: 278.5, flag: "🇵🇰", countryCode: "pk" },
+  EUR: { code: "EUR", name: "Euro", symbol: "€", rateToUSD: 0.95, flag: "🇪🇺", countryCode: "eu", isInternational: true },
+  GBP: { code: "GBP", name: "British Pound", symbol: "£", rateToUSD: 0.79, flag: "🇬🇧", countryCode: "gb", isInternational: true },
+  AED: { code: "AED", name: "UAE Dirham", symbol: "AED", rateToUSD: 3.67, flag: "🇦🇪", countryCode: "ae" },
+  SAR: { code: "SAR", name: "Saudi Riyal", symbol: "SAR", rateToUSD: 3.75, flag: "🇸🇦", countryCode: "sa" },
+  JPY: { code: "JPY", name: "Japanese Yen", symbol: "¥", rateToUSD: 154.5, flag: "🇯🇵", countryCode: "jp" },
+  CAD: { code: "CAD", name: "Canadian Dollar", symbol: "CA$", rateToUSD: 1.41, flag: "🇨🇦", countryCode: "ca", isInternational: true },
+  AUD: { code: "AUD", name: "Australian Dollar", symbol: "AU$", rateToUSD: 1.54, flag: "🇦🇺", countryCode: "au", isInternational: true },
+  CHF: { code: "CHF", name: "Swiss Franc", symbol: "CHF", rateToUSD: 0.88, flag: "🇨🇭", countryCode: "ch", isInternational: true },
+  TRY: { code: "TRY", name: "Turkish Lira", symbol: "₺", rateToUSD: 34.8, flag: "🇹🇷", countryCode: "tr" },
+  THB: { code: "THB", name: "Thai Baht", symbol: "฿", rateToUSD: 34.5, flag: "🇹🇭", countryCode: "th" },
+  SGD: { code: "SGD", name: "Singapore Dollar", symbol: "SG$", rateToUSD: 1.34, flag: "🇸🇬", countryCode: "sg", isInternational: true },
+  INR: { code: "INR", name: "Indian Rupee", symbol: "₹", rateToUSD: 84.5, flag: "🇮🇳", countryCode: "in" },
+  IDR: { code: "IDR", name: "Indonesian Rupiah", symbol: "Rp", rateToUSD: 15950, flag: "🇮🇩", countryCode: "id" },
+  CNY: { code: "CNY", name: "Chinese Yuan", symbol: "¥", rateToUSD: 7.24, flag: "🇨🇳", countryCode: "cn" },
+  MYR: { code: "MYR", name: "Malaysian Ringgit", symbol: "RM", rateToUSD: 4.45, flag: "🇲🇾", countryCode: "my" },
+  QAR: { code: "QAR", name: "Qatari Riyal", symbol: "QAR", rateToUSD: 3.64, flag: "🇶🇦", countryCode: "qa" },
 };
 
 export const INTERNATIONAL_CURRENCIES = ["USD", "EUR", "GBP", "CAD", "AUD", "CHF", "SGD"];
@@ -82,5 +85,6 @@ export function formatCurrencyAmount(
     maximumFractionDigits: decimals,
   }).format(amount);
 
-  return `${curr.symbol}${formattedNum} ${curr.code}`;
+  const separator = curr.symbol.length > 1 ? " " : "";
+  return `${curr.symbol}${separator}${formattedNum} ${curr.code}`;
 }

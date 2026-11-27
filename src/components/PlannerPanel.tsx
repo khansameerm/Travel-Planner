@@ -13,6 +13,12 @@ import { useSavedTrips } from "../hooks/useSavedTrip";
 import { useAuth } from "../hooks/useAuth";
 import Link from "next/link";
 import CurrencyConverter from "./CurrencyConverter";
+import {
+  SUPPORTED_CURRENCIES,
+  convertCurrency,
+  formatCurrencyAmount,
+  getLocalCurrencyForCity,
+} from "../lib/currency";
 
 interface InterestOption {
   key: string;
@@ -219,10 +225,10 @@ export default function PlannerPanel() {
       setCity(qCity);
     }
     const savedCur = localStorage.getItem("voyage_preferred_currency");
-    if (savedCur) setCurrency(savedCur);
+    if (savedCur && SUPPORTED_CURRENCIES[savedCur]) setCurrency(savedCur);
 
     const onCurChange = (e: any) => {
-      if (e.detail) setCurrency(e.detail);
+      if (e.detail && SUPPORTED_CURRENCIES[e.detail]) setCurrency(e.detail);
     };
     window.addEventListener("currency_change", onCurChange);
     return () => window.removeEventListener("currency_change", onCurChange);
@@ -277,8 +283,11 @@ export default function PlannerPanel() {
     formCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  // Calculate dynamic daily average
-  const dailyRate = Math.max(1, Math.round(Number(budgetUSD || 0) / (days || 1)));
+  // Active currency details & dynamic budget conversions
+  const activeCurr = SUPPORTED_CURRENCIES[currency] || SUPPORTED_CURRENCIES.USD;
+  const localCurrency = getLocalCurrencyForCity(city);
+  const budgetInCurrency = Math.round(Number(budgetUSD || 0) * activeCurr.rateToUSD);
+  const dailyRateInCurrency = Math.max(1, Math.round(budgetInCurrency / (days || 1)));
 
   // Save generated trip
   const handleSave = async () => {
@@ -615,18 +624,28 @@ export default function PlannerPanel() {
               <div className="grid grid-cols-2 gap-2">
                 {BUDGET_STYLES.map((style) => {
                   const isActive = budgetTier === style.key;
+                  const dailyInCur = Math.round(style.dailyRate * activeCurr.rateToUSD);
                   return (
                     <button
                       key={style.key}
                       type="button"
                       onClick={() => handleBudgetStyleChange(style.key)}
-                      className={`p-3 rounded-xl transition-all flex items-center justify-between font-label-md text-label-md ${
+                      className={`p-3 rounded-xl transition-all flex items-center justify-between font-label-md text-label-md cursor-pointer ${
                         isActive
                           ? "bg-gradient-to-r from-primary to-secondary text-on-primary shadow-sm shadow-primary/20 font-semibold"
                           : "bg-surface-container-lowest/80 text-on-surface-variant hover:bg-surface-container"
                       }`}
                     >
-                      <span>{style.label}</span>
+                      <div className="flex flex-col text-left">
+                        <span>{style.label}</span>
+                        <span
+                          className={`text-[10px] ${
+                            isActive ? "text-primary-fixed" : "text-outline"
+                          }`}
+                        >
+                          ~{activeCurr.symbol}{activeCurr.symbol.length > 1 ? " " : ""}{dailyInCur.toLocaleString()}/d
+                        </span>
+                      </div>
                       <span
                         className={`text-xs font-semibold ${
                           isActive ? "text-secondary-fixed" : "text-outline"
@@ -650,29 +669,47 @@ export default function PlannerPanel() {
                   <span className="material-symbols-outlined text-secondary text-[20px]">
                     payments
                   </span>
-                  Total Budget (USD)
+                  Total Budget ({activeCurr.code})
                 </label>
                 <span className="font-label-sm text-label-sm px-2.5 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-medium">
-                  Avg. ${dailyRate}/day
+                  Avg. {activeCurr.symbol}{activeCurr.symbol.length > 1 ? " " : ""}{dailyRateInCurrency.toLocaleString()}/day
                 </span>
               </div>
 
-              <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-4 flex items-center font-title-lg text-title-lg text-on-surface-variant pointer-events-none">
-                  $
-                </span>
-                <input
-                  id="budget-input"
-                  type="number"
-                  min="100"
-                  step="50"
-                  value={budgetUSD}
-                  onChange={(e) => setBudgetUSD(Number(e.target.value) || 0)}
-                  className="w-full pl-9 pr-14 py-3 rounded-xl bg-surface-container-lowest/90 font-title-lg text-title-lg font-bold text-on-surface focus:outline-none focus:ring-4 focus:ring-secondary/15 transition-all shadow-inner"
-                />
-                <span className="absolute inset-y-0 right-0 pr-4 flex items-center font-label-sm text-label-sm text-outline pointer-events-none">
-                  USD
-                </span>
+              <div className="flex flex-col gap-1.5">
+                <div className="relative">
+                  <span className="absolute inset-y-0 left-0 pl-4 flex items-center font-title-lg text-title-lg text-on-surface-variant pointer-events-none font-bold">
+                    {activeCurr.symbol}
+                  </span>
+                  <input
+                    id="budget-input"
+                    type="number"
+                    min="10"
+                    step={activeCurr.rateToUSD > 50 ? "1000" : "50"}
+                    value={budgetInCurrency}
+                    onChange={(e) => {
+                      const val = Number(e.target.value) || 0;
+                      const usdVal = Math.max(1, Math.round(val / activeCurr.rateToUSD));
+                      setBudgetUSD(usdVal);
+                    }}
+                    className="w-full pl-12 pr-16 py-3 rounded-xl bg-surface-container-lowest/90 font-title-lg text-title-lg font-bold text-on-surface focus:outline-none focus:ring-4 focus:ring-secondary/15 transition-all shadow-inner"
+                  />
+                  <span className="absolute inset-y-0 right-0 pr-4 flex items-center font-label-sm text-label-sm text-outline pointer-events-none font-bold">
+                    {activeCurr.code}
+                  </span>
+                </div>
+
+                {/* Real-time currency conversions under input */}
+                {activeCurr.code !== "USD" && (
+                  <div className="flex items-center justify-between text-[11px] px-1 text-on-surface-variant font-medium">
+                    <span>≈ ${budgetUSD.toLocaleString()} USD</span>
+                    {localCurrency.code !== "USD" && localCurrency.code !== activeCurr.code && (
+                      <span className="text-secondary font-semibold">
+                        ≈ {formatCurrencyAmount(convertCurrency(budgetUSD, "USD", localCurrency.code), localCurrency.code)} ({localCurrency.code})
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Micro Breakdown Bar Visualization */}
@@ -1006,7 +1043,12 @@ export default function PlannerPanel() {
                     {card.title}
                   </h3>
                   <span className="font-label-sm text-label-sm text-secondary font-semibold">
-                    {card.price}
+                    ~{formatCurrencyAmount(
+                      convertCurrency(card.budget, "USD", currency),
+                      currency,
+                      { maximumFractionDigits: 0 }
+                    )}{" "}
+                    est.
                   </span>
                 </div>
                 <p className="font-body-sm text-body-sm text-on-surface-variant line-clamp-2">

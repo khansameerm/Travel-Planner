@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  SUPPORTED_CURRENCIES,
+  convertCurrency,
+} from "../lib/currency";
 
 interface BudgetBreakdown {
   accommodation: number;
@@ -125,6 +129,30 @@ const CITY_TIERS = [
 ];
 
 export default function BudgetPredictor() {
+  const [currency, setCurrency] = useState<string>("USD");
+
+  useEffect(() => {
+    const saved = localStorage.getItem("voyage_preferred_currency");
+    if (saved && SUPPORTED_CURRENCIES[saved]) setCurrency(saved);
+
+    const onCurChange = (e: any) => {
+      if (e.detail && SUPPORTED_CURRENCIES[e.detail]) setCurrency(e.detail);
+    };
+    window.addEventListener("currency_change", onCurChange);
+    return () => window.removeEventListener("currency_change", onCurChange);
+  }, []);
+
+  const currInfo = SUPPORTED_CURRENCIES[currency] || SUPPORTED_CURRENCIES.USD;
+
+  const fmtCurrency = (usdVal: number) => {
+    const converted = convertCurrency(usdVal, "USD", currency);
+    const isHigh = currInfo.rateToUSD > 50;
+    return new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: isHigh ? 0 : 2,
+      maximumFractionDigits: isHigh ? 0 : 2,
+    }).format(converted);
+  };
+
   const [days, setDays] = useState(7);
   const [travelers, setTravelers] = useState(2);
   const [selectedStyleIndex, setSelectedStyleIndex] = useState(1); // Mid-range
@@ -219,7 +247,7 @@ export default function BudgetPredictor() {
             currency_exchange
           </span>
           <span className="font-label-sm text-label-sm tracking-wide">
-            Dynamic Multicurrency Hedge: USD ($)
+            Dynamic Multicurrency Hedge: {currInfo.code} ({currInfo.symbol})
           </span>
         </div>
       </div>
@@ -479,14 +507,10 @@ export default function BudgetPredictor() {
               </div>
               <div className="flex items-baseline gap-space-xs">
                 <span className="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight">
-                  $
-                  {grandTotal.toLocaleString("en-US", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
+                  {currInfo.symbol}{currInfo.symbol.length > 1 ? " " : ""}{fmtCurrency(grandTotal)}
                 </span>
                 <span className="font-label-sm text-label-sm text-on-surface-variant font-medium">
-                  USD
+                  {currInfo.code}
                 </span>
               </div>
               <div className="mt-space-xs pt-space-xs flex items-center justify-between text-on-surface-variant border-t border-surface-container-high/40">
@@ -494,7 +518,7 @@ export default function BudgetPredictor() {
                   Confidence band
                 </span>
                 <span className="font-label-sm text-label-sm font-semibold text-primary">
-                  ${bandMin.toLocaleString()} — ${bandMax.toLocaleString()}
+                  {currInfo.symbol}{currInfo.symbol.length > 1 ? " " : ""}{fmtCurrency(bandMin)} — {currInfo.symbol}{currInfo.symbol.length > 1 ? " " : ""}{fmtCurrency(bandMax)}
                 </span>
               </div>
             </div>
@@ -518,14 +542,10 @@ export default function BudgetPredictor() {
               </div>
               <div className="flex items-baseline gap-space-xs">
                 <span className="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight">
-                  $
-                  {dailyPerPerson.toLocaleString("en-US", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
+                  {currInfo.symbol}{currInfo.symbol.length > 1 ? " " : ""}{fmtCurrency(dailyPerPerson)}
                 </span>
                 <span className="font-label-sm text-label-sm text-on-surface-variant font-medium">
-                  / day
+                  {currInfo.code} / day
                 </span>
               </div>
               <div className="mt-space-xs pt-space-xs flex items-center justify-between text-on-surface-variant border-t border-surface-container-high/40">
@@ -574,11 +594,7 @@ export default function BudgetPredictor() {
                   </div>
                   <div className="flex items-center gap-space-sm">
                     <span className="font-label-md text-label-md font-bold text-on-surface">
-                      $
-                      {lodgingTotal.toLocaleString("en-US", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
+                      {currInfo.symbol}{currInfo.symbol.length > 1 ? " " : ""}{fmtCurrency(lodgingTotal)}
                     </span>
                     <span className="font-label-sm text-label-sm font-semibold text-primary w-9 text-right">
                       {pLodging}%
@@ -611,11 +627,7 @@ export default function BudgetPredictor() {
                   </div>
                   <div className="flex items-center gap-space-sm">
                     <span className="font-label-md text-label-md font-bold text-on-surface">
-                      $
-                      {foodTotal.toLocaleString("en-US", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
+                      {currInfo.symbol}{currInfo.symbol.length > 1 ? " " : ""}{fmtCurrency(foodTotal)}
                     </span>
                     <span className="font-label-sm text-label-sm font-semibold text-error w-9 text-right">
                       {pFood}%
@@ -648,11 +660,7 @@ export default function BudgetPredictor() {
                   </div>
                   <div className="flex items-center gap-space-sm">
                     <span className="font-label-md text-label-md font-bold text-on-surface">
-                      $
-                      {activitiesTotal.toLocaleString("en-US", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
+                      {currInfo.symbol}{currInfo.symbol.length > 1 ? " " : ""}{fmtCurrency(activitiesTotal)}
                     </span>
                     <span className="font-label-sm text-label-sm font-semibold text-secondary w-9 text-right">
                       {pAct}%
@@ -685,11 +693,7 @@ export default function BudgetPredictor() {
                   </div>
                   <div className="flex items-center gap-space-sm">
                     <span className="font-label-md text-label-md font-bold text-on-surface">
-                      $
-                      {transitTotal.toLocaleString("en-US", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
+                      {currInfo.symbol}{currInfo.symbol.length > 1 ? " " : ""}{fmtCurrency(transitTotal)}
                     </span>
                     <span className="font-label-sm text-label-sm font-semibold text-on-surface-variant w-9 text-right">
                       {pTrans}%
