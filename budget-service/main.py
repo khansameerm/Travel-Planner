@@ -5,6 +5,15 @@ import pandas as pd
 import numpy as np
 import os
 import joblib
+import warnings
+
+# Suppress harmless sklearn unpickling version warnings across different scikit-learn installations
+try:
+    from sklearn.exceptions import InconsistentVersionWarning
+    warnings.filterwarnings("ignore", category=InconsistentVersionWarning)
+except ImportError:
+    pass
+warnings.filterwarnings("ignore", category=UserWarning)
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.preprocessing import OneHotEncoder
 from sklearn.compose import ColumnTransformer
